@@ -42,7 +42,7 @@ function _manualSecciones() {
       pasos: [
         'Escribí el SKU, parte de la descripción o el proveedor (varias palabras: tienen que estar todas). Espera a que termines de escribir; Enter busca ya.',
         'El filtro de la derecha muestra solo activos, discontinuados, juegos, piezas, los que tienen equivalencia o los que no tienen categoría.',
-        'Tocá la fila para abrir la ficha. Stock A · U · O = Alcorta · Unicenter · Oficina. Su embudito filtra por local, no por cantidad: tildá Alcorta, Unicenter u Oficina para ver los artículos que tienen stock ahí (con más de un local tildado, los que tienen en alguno), o «Sin stock» para los que no tienen en ninguno.',
+        'Tocá la fila para abrir la ficha. El stock va en una columna por local: Stock Alcorta, Stock Unicenter y Stock Oficina. Cada una se ordena por cantidad tocando el título, y con su embudito se filtra por estado: Con stock (1 o más), Sin stock o Stock negativo (por ejemplo, «Stock Alcorta = Con stock» deja lo que hay en Alcorta). Si no querés ver un local, en su embudito tocá «Ocultar columna» (la compu se acuerda; «Mostrar» en la barrita de arriba de la tabla la vuelve a poner).',
         'Desde otro lado se puede abrir directo una ficha con la dirección …/productos-adorno/?sku=CODIGO.',
       ],
     },

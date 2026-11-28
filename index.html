@@ -1253,7 +1253,8 @@ function ordenarLista(col) {
 function _listaOrdenada() {
   const { col, dir } = PROD.orden; if (!col) return PROD.lista;
   const val = p => ({ sku: p.sku, descripcion: p.descripcion || '', proveedor: p.proveedor || '', categoria: [p.grupo, p.categoria, p.clasificacion].filter(Boolean).join(' › '),
-    stock: (Number(p.stock_alcorta) || 0) + (Number(p.stock_unicenter) || 0) + (Number(p.stock_oficina) || 0), precio: precioDe(p) == null ? -Infinity : Number(precioDe(p)) })[col];
+    stock: (Number(p.stock_alcorta) || 0) + (Number(p.stock_unicenter) || 0) + (Number(p.stock_oficina) || 0),
+    stock_alcorta: Number(p.stock_alcorta) || 0, stock_unicenter: Number(p.stock_unicenter) || 0, stock_oficina: Number(p.stock_oficina) || 0, precio: precioDe(p) == null ? -Infinity : Number(precioDe(p)) })[col];
   return PROD.lista.slice().sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es')) * dir; });
 }
 function pintarLista() {
@@ -1341,10 +1342,12 @@ const stk = v => (v == null || v === '') ? '<span class="stk cero">—</span>' :
 const catCorta = p => { const c = [p.grupo, p.categoria, p.clasificacion].filter(Boolean); return c.length ? `<span class="cat-ult" title="${esc(c.join(' › '))}">${esc(c[c.length - 1])}</span>` : '—'; };
 const _thOrd = (col, tx, cls) => { const on = PROD.orden.col === col; return `<th class="ord ${cls || ''}" onclick="ordenarLista('${col}')" title="Ordenar por ${tx.replace(/<[^>]+>/g, ' ').trim()}">${tx}${on ? `<span class="flecha">${PROD.orden.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`; };
 const _tituloPrecio = () => ({ PRECIO: 'Precio venta', COSTO: 'Precio costo', COMPRA: 'Precio compra' })[PROD.listaPrecio] || ('Lista ' + esc(PROD.listaPrecio));
-// (27-nov-2026, JP: el filtro de «Stock A·U·O» «que sea para filtrar por local, no por cantidad») para el embudito, cada
-// artículo vale por los locales donde tiene stock (data-valores de adorno-tablas): Alcorta / Unicenter / Oficina / Sin stock
-const stockLocales = p => [['Alcorta', p.stock_alcorta], ['Unicenter', p.stock_unicenter], ['Oficina', p.stock_oficina]]
-  .filter(([, n]) => Number(n) > 0).map(([l]) => l).join('|') || 'Sin stock';
+// (28-nov-2026, JP vía el Hub: separar las columnas con varios datos adentro; «poder ocultar cada local por separado» y que
+// el filtro de stock sea por estado: sin stock, stock negativo o con stock) una columna por local, igual que el catálogo de
+// Pedidos de Compras: el embudito filtra por estado (data-valor) y ordena por cantidad (data-orden); cada local se oculta
+// solo («Ocultar columna»). Filtrar «Stock Alcorta = Con stock» es ver lo que hay en Alcorta.
+const PROD_LOC = [['alcorta', 'Alcorta'], ['unicenter', 'Unicenter'], ['oficina', 'Oficina']];
+const stkEstado = v => { const n = Number(v) || 0; return n < 0 ? 'Stock negativo' : n > 0 ? 'Con stock' : 'Sin stock'; };
 function tablaProductos(lista) {
   if (!lista.length) return '<div class="empty">No hay artículos con ese criterio.</div>';
   if (PROD.vista === 'tarjetas') return `<div class="tarjetas">${lista.map(p => {
@@ -1371,14 +1374,14 @@ function tablaProductos(lista) {
   const compacta = PROD.vista === 'tabla';
   return `<div style="overflow-x:auto"><table class="${compacta ? 'compacta' : ''}">
     <thead><tr>${compacta ? '' : '<th></th>'}${_thOrd('sku', 'SKU')}${_thOrd('descripcion', 'Descripción')}${_thOrd('proveedor', 'Proveedor')}${_thOrd('categoria', 'Categoría')}
-      ${_thOrd('stock', 'Stock<br>A · U · O', 'num')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
+      ${PROD_LOC.map(([k, n]) => _thOrd('stock_' + k, 'Stock ' + n, 'num')).join('')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
     <tbody>${lista.map(p => `<tr class="clic${p.discontinuado ? ' dim' : ''}" onclick="abrirFicha('${esc(p.sku)}')">
       ${compacta ? '' : `<td>${p.foto ? `<img class="thumb" loading="lazy" src="${esc(p.foto)}">` : '<div class="thumb vacia">🖼</div>'}</td>`}
       <td><b>${esc(p.sku)}</b></td>
       <td class="${compacta ? 'rec' : ''}" title="${compacta ? esc(p.descripcion || '') : ''}">${esc(p.descripcion || '')}${compacta ? ' ' + chipsProducto(p) : `<div style="margin-top:3px">${chipsProducto(p)}</div>`}</td>
       <td class="mini ${compacta ? 'rec prov' : ''}" title="${compacta ? esc(p.proveedor || '') : ''}">${esc(p.proveedor || '—')}</td>
       <td class="mini">${catCorta(p)}</td>
-      <td class="num" data-valores="${stockLocales(p)}">${stk(p.stock_alcorta)} · ${stk(p.stock_unicenter)} · ${stk(p.stock_oficina)}</td>
+      ${PROD_LOC.map(([k]) => `<td class="num" data-valor="${stkEstado(p['stock_' + k])}" data-orden="${Number(p['stock_' + k]) || 0}">${stk(p['stock_' + k])}</td>`).join('')}
       <td class="num">${plata(precioDe(p))}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -1650,15 +1653,16 @@ async function cargarAltas() {
   el.innerHTML = `<div class="card mini" style="margin-bottom:8px"><b>${ALTA.lista.length}</b> borrador${ALTA.lista.length === 1 ? '' : 'es'} · ${ALTA.lista.filter(a => a.modo === 'alta').length} altas · ${ALTA.lista.filter(a => a.modo === 'modificacion').length} modificaciones</div>` + tablaAltas(ALTA.lista, false);
 }
 function tablaAltas(l, exportados) {
-  return `<div style="overflow-x:auto"><table class="compacta"><thead><tr><th>SKU</th><th>Descripción</th><th>Proveedor</th><th>Nivel 1 › 2 › 3</th><th>Origen · Material</th><th>Tipo</th>${exportados ? '<th>Lote</th><th>En el Dragon</th>' : ''}<th></th></tr></thead>
+  return `<div style="overflow-x:auto"><table class="compacta"><thead><tr><th>SKU</th><th>Descripción</th><th>Proveedor</th><th>Nivel 1</th><th>Nivel 2</th><th>Nivel 3</th><th>Origen</th><th>Material</th><th>Tipo</th>${exportados ? '<th>Lote</th><th>Exportado</th><th>En el Dragon</th>' : ''}<th></th></tr></thead>
     <tbody>${l.map(a => `<tr>
       <td><b>${esc(a.sku)}</b></td>
       <td class="rec" title="${esc(a.descripcion_adicional || '')}">${esc(a.descripcion)}${a.notas ? `<div class="mini">📝 ${esc(a.notas)}</div>` : ''}</td>
       <td class="rec prov" title="${esc(a.proveedor_nombre || '')}">${esc(a.proveedor_nombre || a.proveedor_codigo)}</td>
-      <td>${[a.grupo, a.categoria, a.clasificacion].filter(Boolean).map(esc).join(' › ')}${!a.clasificacion ? ' <span class="chip amber" title="Sin Nivel 3">sin N3</span>' : ''}</td>
-      <td class="mini">${esc(a.origen)} · ${esc(a.material)}</td>
+      <td>${esc(a.grupo || '')}</td><td>${esc(a.categoria || '')}</td>
+      <td>${a.clasificacion ? esc(a.clasificacion) : '<span class="chip amber" title="Sin Nivel 3">sin N3</span>'}</td>
+      <td class="mini">${esc(a.origen || '')}</td><td class="mini">${esc(a.material || '')}</td>
       <td>${a.modo === 'alta' ? '<span class="chip green">alta</span>' : '<span class="chip" style="background:#e0f2fe;color:#0369a1" title="El código ya existe en el Dragonfish: el importador lo modifica">modificación</span>'}</td>
-      ${exportados ? `<td class="mini">#${a.lote}<br>${fechaCorta(a.exportado_at)}</td><td>${a.en_dragon ? '<span class="chip green" title="El catálogo sincronizado ya muestra estos datos">✅ cargado</span>' : '<span class="chip gray" title="Todavía no se ve en el catálogo (se importa en ADMIN y el sync lo trae a la mañana)">⏳ sin confirmar</span>'}</td>` : ''}
+      ${exportados ? `<td class="mini">#${a.lote}</td><td class="mini" data-orden="${esc(String(a.exportado_at || '').slice(0, 10))}">${fechaCorta(a.exportado_at)}</td><td>${a.en_dragon ? '<span class="chip green" title="El catálogo sincronizado ya muestra estos datos">✅ cargado</span>' : '<span class="chip gray" title="Todavía no se ve en el catálogo (se importa en ADMIN y el sync lo trae a la mañana)">⏳ sin confirmar</span>'}</td>` : ''}
       <td class="acc">${exportados
         ? (a.en_dragon || !veo('productos.altas_cargar') ? '' : `<button class="ib" onclick="reabrirAlta(${a.id})" title="Volver a borrador (si el CSV no se llegó a importar)" aria-label="Volver a borrador"><svg class="ico" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>`)
         : !veo('productos.altas_cargar') ? '' : `<button class="ib" onclick="abrirAlta(${a.id})" title="Editar" aria-label="Editar"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
@@ -3027,7 +3031,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=7"></script>
-<script src="manual.js?v=39"></script>
+<script src="manual.js?v=40"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
