@@ -1024,7 +1024,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
         <button class="fchip" data-f="piezas" onclick="toggleFiltro('piezas')" title="Son pieza de un juego">🔹 Piezas</button>
         <button class="fchip" id="pf-jgconf" style="display:none" onclick="switchTab('juegos')" title="Los juegos que llegaron de Compras y esperan que se confirmen sus piezas; también la lista de todos los juegos">🧩 Juegos por confirmar</button>
         <button class="fchip" data-f="con_equivalencia" onclick="toggleFiltro('con_equivalencia')" title="Tienen código de proveedor equivalente">🔗 Con equivalencia</button>
-        <button class="fchip" data-f="sin_categoria" onclick="toggleFiltro('sin_categoria')" title="Falta grupo o categoría en el Dragonfish">🏷 Sin categoría</button>
+        <button class="fchip" data-f="sin_categoria" onclick="toggleFiltro('sin_categoria')" title="Les falta el Nivel 1 o el Nivel 2. Salen del más nuevo al más viejo, con la fecha de alta, para encontrar rápido lo que se cargó hace poco y falta completar">🏷 Sin categoría</button>
         <button class="fchip" data-f="sin_ficha" onclick="toggleFiltro('sin_ficha')" title="Tienen stock en el Dragonfish pero no ficha en el catálogo">👻 Sin ficha</button>
         <button class="fchip" id="pf-pedido" data-f="con_pedido" style="display:none" onclick="toggleFiltro('con_pedido')" title="Artículos con un pedido de modificación sin resolver (los que se ven en amarillo)">💬 Con pedido</button>
         <button class="fchip limpiar" onclick="limpiarFiltros()" style="display:none" title="Sacar todos los filtros">✕ limpiar</button>
@@ -1395,7 +1395,7 @@ try { const pf = JSON.parse(localStorage.getItem('productos_pref') || '{}'); if 
 function _prodGuardarPref() { try { localStorage.setItem('productos_pref', JSON.stringify({ vista: PROD.vista, listaPrecio: PROD.listaPrecio })); } catch (e) {} }
 function setVista(v) { PROD.vista = v; _prodGuardarPref(); pintarLista(); }
 PROD.extras = new Set();
-function toggleFiltro(f) { if (PROD.extras.has(f)) PROD.extras.delete(f); else PROD.extras.add(f); _pintarChips(); buscar(); }
+function toggleFiltro(f) { if (PROD.extras.has(f)) PROD.extras.delete(f); else PROD.extras.add(f); if (f === 'sin_categoria') PROD.orden = { col: null, dir: 1 }; _pintarChips(); buscar(); }
 function limpiarFiltros() { PROD.extras.clear(); _pintarChips(); buscar(); }
 function _pintarChips() {
   document.querySelectorAll('#p-fchips .fchip[data-f]').forEach(b => b.classList.toggle('on', PROD.extras.has(b.dataset.f)));
@@ -1467,7 +1467,7 @@ function ordenarLista(col) {
 function _listaOrdenada() {
   const { col, dir } = PROD.orden; if (!col) return PROD.lista;
   const val = p => ({ sku: p.sku, descripcion: p.descripcion || '', proveedor: p.proveedor || '', categoria: [p.grupo, p.categoria, p.clasificacion].filter(Boolean).join(' › '),
-    nivel1: p.grupo || '', nivel2: p.categoria || '', nivel3: p.clasificacion || '', adicional: p.descripcion_adicional || '',
+    nivel1: p.grupo || '', nivel2: p.categoria || '', nivel3: p.clasificacion || '', adicional: p.descripcion_adicional || '', alta: p.fecha_alta || '',
     stock: (Number(p.stock_alcorta) || 0) + (Number(p.stock_unicenter) || 0) + (Number(p.stock_oficina) || 0),
     stock_alcorta: Number(p.stock_alcorta) || 0, stock_unicenter: Number(p.stock_unicenter) || 0, stock_oficina: Number(p.stock_oficina) || 0, precio: precioDe(p) == null ? -Infinity : Number(precioDe(p)) })[col];
   return PROD.lista.slice().sort((a, b) => { const x = val(a), y = val(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es')) * dir; });
@@ -1611,7 +1611,7 @@ function tablaProductos(lista) {
   // tenía otras columnas y dejaban angosta la del precio; con clave nueva arranca con anchos automáticos
   return `<div style="overflow-x:auto"><table class="${compacta ? 'compacta' : ''}" data-tt-clave="productos-articulos-${compacta ? 'tabla' : 'lista'}-v2">
     <thead><tr>${veo('productos.altas_cargar') ? '<th class="sel-th"><input type="checkbox" title="Tildar todos los que se ven" aria-label="Tildar todos" onclick="selTodos(this.checked)"></th>' : ''}${compacta ? '' : '<th></th>'}${_thOrd('sku', 'SKU')}${_thOrd('descripcion', 'Descripción')}${_thOrd('adicional', 'Desc. adicional')}${_thOrd('proveedor', 'Proveedor')}${_thOrd('nivel1', 'Nivel 1')}${_thOrd('nivel2', 'Nivel 2')}${_thOrd('nivel3', 'Nivel 3')}
-      ${_thOrd('stock', `<span class="stk-tit">Stock</span><span class="stk3 stk3-t">${PROD_LOC.map(([k, n]) => `<i title="${n}">${n[0]}</i>`).join('')}</span>`, 'num stk-th')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
+      ${_thOrd('stock', `<span class="stk-tit">Stock</span><span class="stk3 stk3-t">${PROD_LOC.map(([k, n]) => `<i title="${n}">${n[0]}</i>`).join('')}</span>`, 'num stk-th')}${_thOrd('precio', _tituloPrecio(), 'num')}${PROD.extras.has('sin_categoria') ? _thOrd('alta', 'Alta') : ''}</tr></thead>
     <tbody>${lista.map(p => `<tr class="clic${p.discontinuado ? ' dim' : ''}${conPedido(p) ? ' ped' : ''}" onclick="abrirFicha('${esc(p.sku)}')">
       ${veo('productos.altas_cargar') ? `<td class="sel-td" onclick="event.stopPropagation()"><input type="checkbox" class="sel-art" data-sku="${esc(p.sku)}" aria-label="Tildar ${esc(p.sku)}"${PROD.sel.has(p.sku) ? ' checked' : ''} onclick="selArt('${esc(p.sku)}', this.checked, event)"></td>` : ''}
       ${compacta ? '' : `<td>${p.foto ? `<img class="thumb" loading="lazy" src="${esc(p.foto)}">` : '<div class="thumb vacia">🖼</div>'}</td>`}
@@ -1621,7 +1621,7 @@ function tablaProductos(lista) {
       <td class="mini ${compacta ? 'rec prov' : ''}" title="${compacta ? esc(p.proveedor || '') : ''}">${esc(p.proveedor || '—')}</td>
       <td class="mini">${esc(p.grupo || '—')}</td><td class="mini">${esc(p.categoria || '—')}</td><td class="mini">${esc(p.clasificacion || '—')}</td>
       <td class="num stk-td" data-valor="${stkEstado(stkTotal(p))}" data-orden="${stkTotal(p)}" title="${PROD_LOC.map(([k, n]) => n + ': ' + (p['stock_' + k] == null ? '—' : _n(p['stock_' + k]))).join(' · ')} · total ${_n(stkTotal(p))}"><span class="stk3">${PROD_LOC.map(([k]) => `<i>${stk(p['stock_' + k])}</i>`).join('')}</span></td>
-      <td class="num precio-td">${plata(precioDe(p))}</td>
+      <td class="num precio-td">${plata(precioDe(p))}</td>${PROD.extras.has('sin_categoria') ? `<td class="mini" data-orden="${esc(p.fecha_alta || '')}" style="white-space:nowrap">${p.fecha_alta ? fechaCorta(p.fecha_alta) : '—'}</td>` : ''}
     </tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -3820,7 +3820,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=65"></script>
+<script src="manual.js?v=66"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
