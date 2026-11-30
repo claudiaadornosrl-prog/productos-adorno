@@ -3649,10 +3649,10 @@ async function abrirVarios(skus) {
     const v = ALTA.vocab, filas = [];
     try {
       for (let n = 0; n < skus.length; n += 150) {
-        const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada').in('sku', skus.slice(n, n + 150));
+        const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada, descuento_pct, unidad_medida, linea').in('sku', skus.slice(n, n + 150));
         if (error) throw error;
         for (const c of data || []) filas.push({ sku: c.sku, desc: c.descripcion || '', adic: c.descripcion_adicional || '', prov: c.proveedor_codigo || '', grupo: vrU(c.grupo), cat: vrU(c.categoria), cla: vrU(c.clasificacion),
-          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || '') });
+          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' });
       }
     } catch (e) { return avisoError(e); }
     const sin = skus.filter(k => !filas.some(f => vrU(f.sku) === vrU(k)));
@@ -3809,8 +3809,10 @@ async function crearVarios() {
   for (const f of listos) {
     const pv = vrU(f.prov), pr = (v.proveedores || []).find(x => vrU(x.codigo) === pv || vrU(x.nombre) === pv), bolsa = !['NO', 'N'].includes(vrU(f.bolsa));
     const cl = vrU(f.cla), claNueva = !!cl && !vrClasDe(f).includes(cl);   // un Nivel 3 que todavía no existe: se permite
-    const p = { sku: vrU(f.sku), descripcion: String(f.desc).trim(), descripcion_adicional: String(f.adic || '').trim(), proveedor_codigo: pr.codigo, unidad_medida: 'UN',
-      temporada: bolsa ? 'BOLSA' : (f.temp || ''), sin_bolsa: !bolsa, descuento_pct: '', grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
+    const p = { sku: vrU(f.sku), descripcion: String(f.desc).trim(), descripcion_adicional: String(f.adic || '').trim(), proveedor_codigo: pr.codigo, unidad_medida: f.um || 'UN', linea: f.linea || '',
+      temporada: bolsa ? 'BOLSA' : (f.temp || ''), sin_bolsa: !bolsa,
+      // (30-nov) el descuento: al completar se conserva el del artículo, salvo que cambie el proveedor; en un alta, el del proveedor
+      descuento_pct: f.fijo && f.dto != null && vrU(f.prov0) === vrU(pr.codigo) ? f.dto : (pr.descuento != null ? pr.descuento : ''), grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
       permitir_nuevo: claNueva, rapida: true };
     let r;
     if (maestro) { const co = VR.edita ? null : numAR(f.compra), ve = VR.edita ? null : numAR(f.venta);
