@@ -1027,6 +1027,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
         <button class="fchip" data-f="sin_categoria" onclick="toggleFiltro('sin_categoria')" title="Les falta el Nivel 1 o el Nivel 2. Salen del más nuevo al más viejo, con la fecha de alta, para encontrar rápido lo que se cargó hace poco y falta completar">🏷 Sin categoría</button>
         <button class="fchip" data-f="sin_ficha" onclick="toggleFiltro('sin_ficha')" title="Tienen stock en el Dragonfish pero no ficha en el catálogo">👻 Sin ficha</button>
         <button class="fchip" id="pf-pedido" data-f="con_pedido" style="display:none" onclick="toggleFiltro('con_pedido')" title="Artículos con un pedido de modificación sin resolver (los que se ven en amarillo)">💬 Con pedido</button>
+        <button class="fchip" id="pf-nc" data-f="no_comercializable" style="display:none" onclick="toggleFiltro('no_comercializable')" title="Discontinuados que llevan 6 meses sin stock: no se facturan ni se toman en cambio. Se reactivan solos si vuelve a entrar stock">🚫 No comercializables</button>
         <button class="fchip limpiar" onclick="limpiarFiltros()" style="display:none" title="Sacar todos los filtros">✕ limpiar</button>
       </div>
       <div id="p-sel" class="sel-barra" style="display:none"></div>
@@ -1401,7 +1402,21 @@ function _pintarChips() {
   document.querySelectorAll('#p-fchips .fchip[data-f]').forEach(b => b.classList.toggle('on', PROD.extras.has(b.dataset.f)));
   const l = document.querySelector('#p-fchips .limpiar'); if (l) l.style.display = PROD.extras.size ? '' : 'none';
 }
-const _filtroCompleto = () => [PROD.filtro].concat([...PROD.extras].filter(f => f !== 'con_pedido')).join(',');
+const _filtroCompleto = () => [PROD.filtro].concat([...PROD.extras].filter(f => f !== 'con_pedido' && f !== 'no_comercializable')).join(',');
+// (30-nov-2026, JP) «no comercializable»: discontinuado + 6 meses sin stock (lo marca solo la base desde el corte, y lo saca
+// cuando vuelve a entrar stock). PROD.nc = los códigos que hoy están así (productos_catalogo.no_comercializable).
+PROD.nc = new Set();
+const esNC = sku => PROD.nc.has(String(sku || '').toUpperCase());
+async function cargarNoComercializables() {
+  try {
+    const { data, error } = await sb.from('productos_catalogo').select('sku').eq('no_comercializable', true).limit(5000);
+    if (error) return;
+    PROD.nc = new Set((data || []).map(r => String(r.sku).toUpperCase()));
+    const b = document.getElementById('pf-nc');
+    if (b) { b.style.display = PROD.nc.size || PROD.extras.has('no_comercializable') ? '' : 'none'; b.textContent = '🚫 No comercializables' + (PROD.nc.size ? ' · ' + PROD.nc.size : ''); }
+    if (PROD.nc.size && PROD.lista && PROD.lista.length) pintarLista();
+  } catch (_) {}
+}
 // (30-nov-2026, JP: «en el módulo de productos nos quede artículos … precios … y pedidos»; «cuando haya algún pedido de
 // modificación, en artículos se va a marcar en amarillo ese producto») Juegos, Sin categoría y Altas ya no son pestañas:
 // se llega por el ➕ Nuevo y por los filtros. PROD.pedidos = sku → pedidos pendientes (para el amarillo y «Con pedido»).
@@ -1501,7 +1516,7 @@ async function init() {
   const qs = new URLSearchParams(location.search), u = qs.get('sku');
   cargarMaestro();
   cargarListasPrecio();
-  cargarProveedoresFiltro();
+  cargarProveedoresFiltro(); cargarNoComercializables();
   if (veo('productos.editar')) cargarPedidosMapa();
   const pn = document.getElementById('p-nuevo'), vA = veo('productos.altas_cargar'), vP = tabVisible('altas');
   if (pn) { pn.style.display = vA || vP ? '' : 'none'; document.getElementById('pn-uno').style.display = vA ? '' : 'none'; document.getElementById('pn-varios').style.display = vA ? '' : 'none'; document.getElementById('pn-pend').style.display = vP ? '' : 'none'; }
@@ -1538,8 +1553,8 @@ async function buscar(mas) {
   if (!mas) el.innerHTML = '<div class="empty">Buscando…</div>';
   const lim = 300 * PROD.pag;
   let data, error;
-  if (PROD.extras.has('con_pedido')) {   // los que tienen pedido: se buscan uno por uno por su código (son pocos)
-    const skus = [...PROD.pedidos.keys()].slice(0, 60), rs = await Promise.all(skus.map(k => sb.rpc('productos_buscar', { p_busca: k, p_filtro: 'todos', p_limite: 5 })));
+  if (PROD.extras.has('con_pedido') || PROD.extras.has('no_comercializable')) {   // se buscan uno por uno por su código (son pocos)
+    const skus = (PROD.extras.has('no_comercializable') ? [...PROD.nc].filter(k => !PROD.extras.has('con_pedido') || PROD.pedidos.has(k)) : [...PROD.pedidos.keys()]).slice(0, 120), rs = await Promise.all(skus.map(k => sb.rpc('productos_buscar', { p_busca: k, p_filtro: 'todos', p_limite: 5 })));
     error = (rs.find(r => r.error) || {}).error;
     const t = (PROD.busca || '').trim().toUpperCase();
     data = rs.map((r, i) => (r.data || []).find(x => String(x.sku).toUpperCase() === skus[i])).filter(Boolean)
@@ -1554,12 +1569,13 @@ async function buscar(mas) {
   PROD.lista = data || [];
   pintarLista();
   const st = document.getElementById('p-stat');
-  st.innerHTML = PROD.lista.length >= lim && !PROD.prov && !PROD.extras.has('con_pedido')
+  st.innerHTML = PROD.lista.length >= lim && !PROD.prov && !PROD.extras.has('con_pedido') && !PROD.extras.has('no_comercializable')
     ? `Mostrando los primeros ${lim} <button class="btn" style="margin:0 8px;padding:5px 14px;font-size:13px" onclick="buscar(true)">Ver 300 más</button> <span class="mini">o afiná la búsqueda</span>`
     : `${PROD.lista.length} artículo${PROD.lista.length === 1 ? '' : 's'}`;
 }
 function chipsProducto(p) {
   const c = []; const pc = pedidoChip(p); if (pc) c.push(pc);
+  if (esNC(p.sku)) c.push('<span class="chip" style="background:#fee2e2;color:#991b1b" title="Estaba discontinuado y lleva 6 meses sin stock: no se factura ni se toma en cambio o devolución. Si vuelve a entrar stock, se reactiva solo.">🚫 no comercializable</span>');
   if (p.discontinuado) c.push('<span class="chip gray" title="Marcado como discontinuado en el Dragonfish">⛔ discontinuado</span>');
   if (p.es_juego) c.push('<span class="chip" style="background:#ede9fe;color:#6d28d9" title="Se compra como juego y se vende desglosado">🧩 juego</span>');
   if (p.es_pieza) c.push('<span class="chip" style="background:#e0f2fe;color:#0369a1" title="Es pieza de un juego">🔹 pieza</span>');
@@ -1712,7 +1728,7 @@ function pintarFicha() {
       <div class="fc-prov">${esc(prov)}</div>
       <h2>${esc(f.sku)}</h2>
       <div class="fc-desc">${esc(desc)}${c.descripcion_adicional ? `<div class="fc-adic">${esc(c.descripcion_adicional)}</div>` : ''}</div>
-      <div class="fc-estado">${disc ? '<span class="fc-p gris">⛔ discontinuado</span>' : '<span class="fc-p verde">● activo</span>'}${(f.receta || []).length ? '<span class="fc-p violeta">🧩 juego</span>' : ''}${(f.pieza_de || []).length ? '<span class="fc-p azul">🔹 pieza de un juego</span>' : ''}${maestro && PROD.maestro !== 'productos' ? '<span class="fc-p ambar" title="Código de prueba: se graba de verdad, pero solo los ZZPRUEBA… hasta el 1-ene">🧪 prueba</span>' : ''}</div>
+      <div class="fc-estado">${esNC(f.sku) ? '<span class="fc-p gris" title="Estaba discontinuado y lleva 6 meses sin stock: no se factura ni se toma en cambio o devolución. Si vuelve a entrar stock, se reactiva solo.">🚫 no comercializable</span>' : ''}${disc ? '<span class="fc-p gris">⛔ discontinuado</span>' : '<span class="fc-p verde">● activo</span>'}${(f.receta || []).length ? '<span class="fc-p violeta">🧩 juego</span>' : ''}${(f.pieza_de || []).length ? '<span class="fc-p azul">🔹 pieza de un juego</span>' : ''}${maestro && PROD.maestro !== 'productos' ? '<span class="fc-p ambar" title="Código de prueba: se graba de verdad, pero solo los ZZPRUEBA… hasta el 1-ene">🧪 prueba</span>' : ''}</div>
       <div class="fc-precio">
         <div class="lbl">Precio de venta · los tres locales</div>
         <div class="n">${plata(precioVenta)}</div>
@@ -3820,7 +3836,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=66"></script>
+<script src="manual.js?v=67"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
