@@ -3662,12 +3662,13 @@ async function abrirVarios(skus) {
   } else VR.filas = Array.from({ length: 8 }, vrVacia);
   let ov = document.getElementById('ov-varios');
   if (!ov) { ov = document.createElement('div'); ov.id = 'ov-varios'; document.body.appendChild(ov); }
-  ov.innerHTML = `<div class="box"><div class="fm-cab"><h3>${VR.edita ? '✏️ Completar ' + VR.filas.length + ' artículo' + (VR.filas.length === 1 ? '' : 's') : '📋 Varios artículos'}</h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button></div>
-    <div class="fm-cuerpo"><div class="fm-sec">
-      <p class="fm-nota" style="margin:0 0 8px">${VR.edita
+  // (30-nov, JP: «esta explicación escondela como nota en el título») la explicación va en el globito del título
+  const vrNota = `${VR.edita
         ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, niveles, origen, material y bolsa. El código no se cambia. Solo se guardan los renglones que toques.'
-        : 'Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empiezan (las columnas, en este orden). <b>Solo son obligatorios el código, la descripción y el proveedor</b>: lo demás se puede completar después, tildando los artículos en la lista.'}
-        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra y venta no se guardan todavía: los precios se cargan en Precios.')}</p>
+        : 'Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empiezan (las columnas, en este orden). Solo son obligatorios el código, la descripción y el proveedor: lo demás se puede completar después, tildando los artículos en la lista.'}
+        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra y venta no se guardan todavía: los precios se cargan en Precios.')}`;
+  ov.innerHTML = `<div class="box"><div class="fm-cab"><h3><span data-ayuda="${esc(vrNota)}" style="text-decoration-color:rgba(255,255,255,.7)">${VR.edita ? '✏️ Completar ' + VR.filas.length + ' artículo' + (VR.filas.length === 1 ? '' : 's') : '📋 Varios artículos'}</span></h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button></div>
+    <div class="fm-cuerpo"><div class="fm-sec">
       <div class="vr-caja"><table class="vr-tabla"><thead><tr><th></th>${vrCols().map(c => `<th>${c[1]}${['sku', 'desc', 'prov'].includes(c[0]) ? ' <span style="color:#dc2626">*</span>' : ''}</th>`).join('')}<th>Estado</th></tr></thead><tbody id="vr-cuerpo"></tbody></table></div>
       <datalist id="vr-dl-prov">${(ALTA.vocab.proveedores || []).map(x => `<option value="${esc(x.codigo)}">${esc(x.nombre || '')}</option>`).join('')}</datalist>
     </div></div>
