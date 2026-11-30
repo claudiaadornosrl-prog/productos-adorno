@@ -1003,6 +1003,13 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
   .pr-barra .pil.red { flex: none; } .pr-barra .pil.red select { width: 98px; }
   .pr-barra .pil.sw-p { flex: none; } .pr-barra > .pill-pri { flex: 1 1 0; }
   .pr-barra .pil select, .pr-barra .pil input:not([type=checkbox]) { font-size: 16px; }
+  /* «Pegar»: la tablita entra en el ancho del celular (antes ensanchaba toda la página) */
+  #pr-form .pr-form { padding: 10px; }
+  #pr-form .pr-form.col > .mini { white-space: normal; }
+  #pr-form .vr-caja { min-width: 0 !important; max-width: 100%; align-self: stretch !important; }
+  #pr-form .vr-tabla { table-layout: fixed; } #pr-form .vr-tabla th:first-child { width: 26px; padding: 0; }
+  #pr-form .vr-tabla input.vr-in { min-width: 0; font-size: 16px; padding: 8px 6px; } #pr-form .vr-tabla th { padding: 7px 6px; }
+  #ov-alta .al-form { overflow-x: hidden; }
   #pr-abrir { align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #94a3b8; background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; flex: none; cursor: pointer; }
   #content-precios:not(.pr-plegado) #pr-abrir { display: none; }
   #content-precios.pr-plegado #pr-form, #content-precios.pr-plegado #pr-modo { display: none; }
@@ -2597,6 +2604,8 @@ function modoPrecios(m) {
   prPlegar(false);
   PR.modo = m; PR.filas = [];
   document.querySelectorAll('#pr-modo .fchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  // en el celular los modos van en una fila que se desliza: el elegido queda a la vista
+  const mo = document.getElementById('pr-modo'), on = mo && mo.querySelector('.fchip.on'); if (on && mo.scrollWidth > mo.clientWidth) mo.scrollLeft = Math.max(0, on.offsetLeft - mo.offsetLeft - (mo.clientWidth - on.offsetWidth) / 2);
   document.getElementById('pr-tabla').innerHTML = ''; prSinResumen();
   pintarFormPrecios();
   pintarPanelReglas();
@@ -3971,7 +3980,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=69"></script>
+<script src="manual.js?v=70"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
