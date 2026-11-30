@@ -3174,7 +3174,7 @@ function resumenPrecios() {
   const cargar = PR.filas.filter(f => !f.off && prParaCargar(f)).length;
   el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
     ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">Rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
-    <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar la tabla (con los precios nuevos de los tildados) a un archivo para Excel. Lo que es para el Dragonfish queda anotado en la bitácora">📥 Excel</button>
+    <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar los artículos tildados que cambian de precio, en el formato del importador del Dragonfish (código, precio, costo, compra y vigencia). Queda anotado en la bitácora">📥 Excel</button>
     <button class="pill-pri" onclick="aplicarPrecios()" ${items.length ? '' : 'disabled'}>✅ Grabar ${items.length}</button></div>`;
 }
 async function aplicarPrecios() {
@@ -3208,16 +3208,28 @@ async function aplicarPrecios() {
   toast(prog ? `✅ Grabado (${ok}): la venta rige ${fechaHora(prog)} y se avisó a los locales${errs.size ? ' · ' + errs.size + ' con error' : ''}`
              : `✅ ${ok} artículo${ok === 1 ? '' : 's'} con precio nuevo${errs.size ? ' · ' + errs.size + ' con error' : ''}`, errs.size ? 'error' : 'success');
 }
+// (30-nov-2026, JP: «cuando baje el CSV, que lo baje en este formato, que es el formato que toma el importador de
+// Dragonfish») una fila por artículo con las tres listas: CODIGO · L. Precio · PRECIO · L. Precio · COSTO · L. Precio ·
+// COMPRA · VIGENCIA. Van solo los tildados que cambian algún precio; lo que no cambia sale con el valor de hoy (así la
+// fila queda completa). VIGENCIA = el día de «Rige desde», o el de hoy.
+// los códigos que Excel cambiaría al abrir el archivo (044010 → 44010, 12E3 → 12000) van como texto: ="044010"
+const codigoCsv = c => /^0\d|^\d+E\d+$/i.test(String(c)) ? '"=""' + String(c).replace(/"/g, '') + '"""' : _csvCampo(c);
 function bajarPreciosExcel() {
-  const cs = PR.camposTabla, filas = PR.filas.filter(f => !f.off);
-  if (!filas.length) return toast('No hay ningún artículo tildado.');
-  const num = (n, c) => !prValido(n) ? '' : String(prRed(n, c)).replace('.', ',');
-  const lin = [['CODIGO', 'DESCRIPCION', 'PROVEEDOR'].concat(cs.map(c => c.toUpperCase())).join(';')]
-    .concat(filas.map(f => [f.sku, f.desc || '', PR.prov?.nombre || f.act.prov || ''].map(_csvCampo).concat(cs.map(c => num(prValido(f.nuevo[c]) ? f.nuevo[c] : f.act[c], c))).join(';')));
-  const blob = new Blob(['﻿' + lin.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+  const tildados = PR.filas.filter(f => !f.off && !f.error);
+  if (!tildados.length) return toast('No hay ningún artículo tildado.');
+  const filas = tildados.filter(f => prCambios(f).length > 0);
+  if (!filas.length) return toast('Ningún artículo tildado cambia de precio: no hay nada para bajar.');
+  const val = (f, c) => { const n = PR.camposTabla.includes(c) && prValido(f.nuevo[c]) ? f.nuevo[c] : f.act[c]; return prValido(n) ? String(prRed(n, c)).replace('.', ',') : ''; };
+  const rv = (document.getElementById('pr-rige')?.value || PR.rige || '').trim();
+  const d = rv ? rv.slice(0, 10).split('-') : hoyAR().split('-');
+  const vig = d.length === 3 ? `${d[2]}/${d[1]}/${d[0]}` : '';
+  const lin = ['CODIGO;L. Precio;PRECIO;L. Precio;COSTO;L. Precio;COMPRA;VIGENCIA']
+    .concat(filas.map(f => [codigoCsv(f.sku), 'PRECIO', val(f, 'venta'), 'COSTO', val(f, 'costo'), 'COMPRA', val(f, 'compra'), vig].join(';')));
+  const blob = new Blob(['\ufeff' + lin.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `precios ${hoyAR()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  a.download = `precios para Dragonfish ${hoyAR()}.csv`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`📥 ${filas.length} artículo${filas.length === 1 ? '' : 's'} en el archivo, con el formato del importador del Dragonfish`, 'success');
   prAnotarDragonfish();
 }
 // (27-nov, JP: hasta el 1-ene «también lo bajado a Excel») lo que va al Dragonfish queda en la bitácora, una vez por tabla
@@ -3715,7 +3727,7 @@ async function crearVarios() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=63"></script>
+<script src="manual.js?v=64"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
