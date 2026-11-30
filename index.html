@@ -579,6 +579,13 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .stk3 { display: inline-grid; grid-template-columns: repeat(3, 38px); justify-items: end; align-items: center; }
 .stk3 i { font-style: normal; } .stk3-t { display: grid; margin-top: 2px; font-size: 11px; opacity: .8; }
 th.stk-th { white-space: nowrap; }
+/* (30-nov, JP: «estos recuadros pasarlos a formato pastilla») la barra de Artículos: buscador, listas y botones de vista */
+.filters { border-radius: 28px; padding: 9px 12px; gap: 8px; }
+#content-buscar .filters select, #content-buscar .filters input { border: 1.5px solid #94a3b8; border-radius: 999px; padding: 0 14px; height: 38px; box-sizing: border-box; color: var(--text); }
+.filters select:focus, .filters input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,105,161,.2); }
+.filters .vistas { border: 1.5px solid #94a3b8; border-radius: 999px; padding: 3px 5px; height: 38px; box-sizing: border-box; align-items: center; }
+.filters .vbtn { border-radius: 999px; padding: 6px 9px; }
+.filters .pill-pri { height: 38px; white-space: nowrap; }
 .thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
