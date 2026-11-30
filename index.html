@@ -808,7 +808,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
 /* en la compu se desplaza solo la columna de las tarjetas (el panel azul queda quieto, sin sticky: la pieza de tablas toma un sticky
    hermano como si fuera un encabezado y corre los títulos fijos); en el celular se desplaza toda la ventana */
 #ov .box.ficha-c { position: relative; max-width: 1080px; padding: 0; border-radius: 22px; display: grid; grid-template-columns: 290px minmax(0, 1fr); align-items: start;
-  background: linear-gradient(to right, #075985 290px, #f8fafc 290px); max-height: 92vh; overflow: hidden; }
+  background: linear-gradient(to right, #075985 290px, #dde5ee 290px); max-height: 92vh; overflow: hidden; }
 .fc-lado, .fc-main { max-height: 92vh; overflow-y: auto; }
 .fc-cerrar { position: absolute; top: 12px; right: 22px; z-index: 3; width: 34px; height: 34px; border: none; border-radius: 999px; background: rgba(15,23,42,.07); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
 .fc-cerrar:hover { background: rgba(15,23,42,.14); }
@@ -838,7 +838,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .fc-nota { font-size: 12px; opacity: .75; }
 .fc-main { padding: 20px 20px 22px; display: grid; gap: 14px; align-content: start; min-width: 0; }
 .fc-main > div:empty { display: none; }
-.fc-card, .ficha-c .f-sec { background: #fff; border-radius: 18px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(15,23,42,.06); border-top: none; min-width: 0; }
+.fc-card, .ficha-c .f-sec { background: #fff; border-radius: 18px; padding: 14px 16px; box-shadow: 0 1px 5px rgba(15,23,42,.12); border-top: none; min-width: 0; }
 .fc-card h3 { margin: 0 0 10px; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-right: 0; }
 #f-pedidos h4, #f-pedidos:empty + .fc-card h3 { padding-right: 26px; }
 .fc-card h3 .der { margin-left: auto; font-weight: 400; display: inline-flex; gap: 6px; align-items: center; }
@@ -873,7 +873,7 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .linea li:last-child::after { display: none; }
 .linea li.pend::before { background: var(--amber); }
 @media (max-width: 760px) {
-  #ov .box.ficha-c { grid-template-columns: minmax(0, 1fr); background: #f8fafc; overflow: auto; }
+  #ov .box.ficha-c { grid-template-columns: minmax(0, 1fr); background: #dde5ee; overflow: auto; }
   .fc-lado, .fc-main { max-height: none; overflow: visible; }
   .fc-lado { border-radius: 22px 22px 0 0; }
   .fc-cerrar { right: 12px; }
@@ -3714,7 +3714,7 @@ async function crearVarios() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=60"></script>
+<script src="manual.js?v=61"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
