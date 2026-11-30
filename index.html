@@ -684,6 +684,11 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .pr-tabla .pr-in.cambia { border-color: var(--primary); background: var(--primary-bg); font-weight: 600; }
 .pr-tabla .pr-in.mal { border-color: var(--red); background: var(--red-bg); }
 .pr-raro { color: var(--red); font-weight: 700; }
+/* (30-nov, JP: «la barra desplazadora horizontal que se vea incluso desde arriba de la tabla») copia de la barra de la tabla, en el bloque fijo */
+.pr-barra-h { overflow-x: auto; overflow-y: hidden; height: 16px; margin-top: 8px; scrollbar-color: #94a3b8 #e2e8f0; }
+.pr-barra-h > div { height: 1px; }
+.pr-barra-h::-webkit-scrollbar { height: 12px; } .pr-barra-h::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 999px; }
+.pr-barra-h::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; } .pr-barra-h::-webkit-scrollbar-thumb:hover { background: var(--primary); }
 /* (30-nov, JP: «que entre en un solo bloque», opción 2) el resumen (cuántos, rige desde, Excel, Grabar) va en el renglón del título */
 .pr-res { flex: 1 1 420px; min-width: 0; font-size: 13.5px; } .pr-res:empty { display: none; }
 .pr-res > div { justify-content: flex-end; } .pr-res > div > div:first-child { text-align: right; min-width: 200px !important; }
@@ -1008,6 +1013,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
           <div id="pr-resumen" class="pr-res"></div>
         </div>
         <div id="pr-form"></div>
+        <div id="pr-barra-h" class="pr-barra-h" hidden><div></div></div>
       </div>
       <div id="pr-reglas"></div>
       <div id="pr-tabla"></div>
@@ -2724,7 +2730,22 @@ function prReglaOcultaLaPrimeraVez() {
 // descripción; se muestra desde el embudito → Columnas y queda a la vista mientras se trabaja esa tabla (los recálculos no la
 // vuelven a esconder). Pasando el mouse por el código se lee la descripción. id de adorno-tablas: 'descripcion' (sin acento).
 const prDescOculta = () => prOcultarColumna('descripcion');
-const prSinResumen = () => { const r = document.getElementById('pr-resumen'); if (r) r.innerHTML = ''; };   // sin tabla no hay resumen
+const prSinResumen = () => { const r = document.getElementById('pr-resumen'); if (r) r.innerHTML = ''; prBarraH(); };
+// la barra horizontal de arriba: una copia de la de la tabla, las dos se mueven juntas; se esconde si la tabla entra entera
+let _prBH = null;
+function prBarraH() {
+  const top = document.getElementById('pr-barra-h'), t = document.querySelector('#pr-tabla table.pr-tabla'); if (!top) return;
+  let caja = t ? t.parentElement : null;
+  while (caja && caja.id !== 'pr-tabla' && !/(auto|scroll)/.test(getComputedStyle(caja).overflowX)) caja = caja.parentElement;
+  if (_prBH) { _prBH.ro.disconnect(); _prBH.caja.removeEventListener('scroll', _prBH.a); top.removeEventListener('scroll', _prBH.b); _prBH = null; }
+  if (!t || !caja || caja.id === 'pr-tabla') { top.hidden = true; return; }
+  const medir = () => { const sobra = caja.scrollWidth - caja.clientWidth; top.hidden = sobra < 2; if (!top.hidden) { top.firstElementChild.style.width = (top.clientWidth + sobra) + 'px'; top.scrollLeft = caja.scrollLeft; } };
+  const a = () => { if (Math.abs(top.scrollLeft - caja.scrollLeft) > 1) top.scrollLeft = caja.scrollLeft; };
+  const b = () => { if (Math.abs(caja.scrollLeft - top.scrollLeft) > 1) caja.scrollLeft = top.scrollLeft; };
+  caja.addEventListener('scroll', a, { passive: true }); top.addEventListener('scroll', b, { passive: true });
+  const ro = new ResizeObserver(medir); ro.observe(t); ro.observe(caja);
+  _prBH = { caja, a, b, ro }; medir();
+}   // sin tabla no hay resumen
 // (30-nov, JP: «otra columna pequeña … la casilla que muestra qué productos tienen la variable BOLSA activa y cuáles no, y si
 // desde este apartado marco un artículo y le activo la casilla de BOLSA, que también se modifique en su alta para la próxima»)
 // la llave graba en la ficha (productos_bolsa_marcar: productos_catalogo.temporada + productos_bolsa_marcas, que la
@@ -2765,6 +2786,7 @@ function pintarTablaPrecios() {
     <tbody>${PR.filas.map((f, i) => prFila(f, i, cs, conRegla)).join('')}</tbody></table></div>`;
   prTildeTodos();
   resumenPrecios();
+  prBarraH();
 }
 function prActualizarFila(i) {
   const f = PR.filas[i], tr = document.getElementById('pr-f-' + i); if (!f || !tr) return;
