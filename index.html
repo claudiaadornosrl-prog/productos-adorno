@@ -1911,6 +1911,9 @@ async function abrirAlta(id, prefill, opc) {
       <label class="al-precio" style="display:none">Costo en dólares<input id="al-costo_usd" inputmode="decimal" oninput="pedirSugeridoAlta()"><span class="ayuda">solo lo importado</span></label>
       <div class="al-precio ancha" id="al-sug" style="display:none"></div>` : ''}
     </div></div>
+    ${tabVisible('juegos') ? `<div class="fm-sec"><h4 class="fm-tit"><b>4</b> 🧩 Juego</h4>
+      <label class="sw-fila" style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer"><input type="checkbox" class="sw" id="al-juego" onchange="altaJuegoLlave(this.checked)"> Se compra como juego y se vende desglosado</label>
+      <div id="al-jg" style="margin-top:8px"></div></div>` : ''}
     </div>
     <div class="fm-pie">
     ${mae ? `<div class="fm-nota">Se graba en el artículo al tocar Guardar: lo ven enseguida Stock, el POS y Compras en los tres locales.${PROD.maestro !== 'productos' ? ' 🧪 Hasta el 1-ene solo se pueden grabar códigos de prueba (ZZPRUEBA…).' : ''}</div>` : ''}
@@ -2025,6 +2028,7 @@ async function guardarAlta(otro) {
   const m = document.getElementById('al-msg'); m.textContent = 'Guardando…';
   const { data, error } = await reg.db.rpc('productos_alta_guardar', { p });
   if (error) { m.textContent = ''; return alert(error.message); }
+  await altaJuegoGuardar(data.sku);
   toast(`✓ ${data.sku} guardado como ${data.modo}${(data.avisos || []).length ? ' · ' + data.avisos.join(' ') : ''}`, 'success');
   if (PROD.ficha && PROD.ficha.sku === data.sku) { /* la ficha no cambia hasta que se importe */ }
   if (otro) {
@@ -2087,6 +2091,51 @@ function editarDesdeFicha() {
     grupo: (c.grupo || '').trim(), categoria: (c.categoria || '').trim(), clasificacion: (c.clasificacion || '').trim(),
     origen: (c.origen || '').trim(), material: (c.material || s.material || '').trim() }, { maestro: true });
 }
+// (30-nov-2026, JP: «que los juegos los puedas setear desde el alta del artículo») parte «4 🧩 Juego» del formulario: una
+// llave y las piezas con su cantidad. Al guardar el artículo, se guarda y confirma la receta (stock_juego_guardar, la misma
+// función del editor de juegos). Apagar la llave no borra una receta que ya existía: eso se hace desde la lista de juegos.
+function altaJuegoPintar() {
+  const el = document.getElementById('al-jg'), j = ALTA.juego; if (!el || !j) return;
+  const ll = document.getElementById('al-juego'); if (ll) ll.checked = !!j.on;
+  if (!j.on) { el.innerHTML = ''; return; }
+  el.innerHTML = `<p class="fm-nota" style="margin:0 0 8px">Este artículo es el juego (sigue entrando al stock con su código). Cargá las <b>piezas</b> que salen de cada juego, y cuántas.${j.tenia ? ' Ya tenía receta: lo que guardes la reemplaza.' : ''}</p>`
+    + j.piezas.map((z, i) => `<div style="display:flex;gap:8px;align-items:center;margin:5px 0">
+        <input class="jg-in" style="flex:1" placeholder="código de la pieza (ej. SREDOCH)" value="${esc(z.sku || '')}" oninput="ALTA.juego.piezas[${i}].sku=this.value.toUpperCase()">
+        <span class="mini">×</span><input class="jg-in" type="number" min="1" step="1" style="width:84px;text-align:right" value="${z.cantidad || 1}" oninput="ALTA.juego.piezas[${i}].cantidad=this.value">
+        <button type="button" class="ib rojo" title="Quitar esta pieza" aria-label="Quitar la pieza" onclick="ALTA.juego.piezas.splice(${i},1); if(!ALTA.juego.piezas.length) ALTA.juego.piezas.push({sku:'',cantidad:1}); altaJuegoPintar()">✕</button></div>`).join('')
+    + `<button type="button" class="pill-no" style="margin-top:4px" onclick="ALTA.juego.piezas.push({sku:'',cantidad:1}); altaJuegoPintar()">➕ pieza</button>`;
+}
+function altaJuegoLlave(on) { if (!ALTA.juego) ALTA.juego = { on: false, piezas: [{ sku: '', cantidad: 1 }] }; ALTA.juego.on = !!on; altaJuegoPintar(); }
+async function altaJuegoIniciar() {
+  ALTA.juego = { on: false, tenia: false, piezas: [{ sku: '', cantidad: 1 }] };
+  if (!document.getElementById('al-jg')) return;
+  altaJuegoPintar();
+  const sku = (document.getElementById('al-sku')?.value || '').trim().toUpperCase(); if (!sku) return;
+  try {   // si el artículo ya es un juego, se muestra su receta
+    const { data } = await sb.rpc('stock_juegos_listar');
+    const r = (data || []).find(x => String(x.juego).toUpperCase() === sku);
+    if (r && (r.piezas || []).length && (document.getElementById('al-sku')?.value || '').trim().toUpperCase() === sku) {
+      ALTA.juego = { on: true, tenia: true, piezas: r.piezas.map(z => ({ sku: z.sku, cantidad: z.cantidad })) }; altaJuegoPintar();
+    }
+  } catch (_) {}
+}
+async function altaJuegoGuardar(sku) {
+  const j = ALTA.juego; if (!j || !j.on || !document.getElementById('al-jg')) return;
+  const juego = String(sku || '').trim().toUpperCase();
+  const piezas = j.piezas.map(z => ({ sku: String(z.sku || '').trim().toUpperCase(), cantidad: Number(z.cantidad || 0) })).filter(z => z.sku);
+  if (!piezas.length) return;
+  const mal = piezas.some(z => !(z.cantidad > 0)) ? 'las cantidades tienen que ser mayores a 0' : new Set(piezas.map(z => z.sku)).size !== piezas.length ? 'hay una pieza repetida'
+    : piezas.some(z => z.sku === juego) ? 'el juego no puede ser pieza de sí mismo' : '';
+  if (mal) return alert(`El artículo ${juego} se guardó, pero el juego no: ${mal}. Corregilo y volvé a guardar.`);
+  const reg = typeof _quienJuego === 'function' ? await _quienJuego({ accion: 'armar receta', juego, piezas: piezas.length }) : { db: sb };
+  if (!reg) return alert(`El artículo ${juego} se guardó, pero el juego no (no se anotó quién lo hace).`);
+  const { error } = await (reg.db || sb).rpc('stock_juego_guardar', { p_juego: juego, p_piezas: piezas, p_confirmar: true, p_nota: null });
+  if (error) return alert(`El artículo ${juego} se guardó, pero el juego no: ${error.message}` + (/no existe/i.test(error.message || '') ? '
+
+El juego y sus piezas tienen que existir ya como artículos. Si es un alta nueva, hasta el 1-ene primero tiene que entrar por el Dragonfish: después abrí el artículo y armá el juego.' : ''));
+  toast(`🧩 Juego ${juego} guardado con ${piezas.length} pieza${piezas.length === 1 ? '' : 's'}`, 'success');
+  j.tenia = true;
+}
 async function guardarArticulo(p, otro) {
   if (!veo('productos.editar')) return toast('Tu perfil no tiene habilitado: ' + FUNC_PROD['productos.editar'] + '. Pedíselo a administración (Hub → Permisos).', 'error');
   if (!modoMaestro(p.sku)) return alert('Hasta el corte del 1-ene los artículos se cargan en el Dragonfish. Para probar, usá un código que empiece con ZZPRUEBA.');
@@ -2098,6 +2147,7 @@ async function guardarArticulo(p, otro) {
   delete datos.id; delete datos.imagen; delete datos.notas;
   const { data, error } = await reg.db.rpc('productos_articulo_guardar', { p: datos });
   if (error) { if (m) m.textContent = ''; return avisoError(error); }
+  await altaJuegoGuardar(data.sku);
   const conPrecio = pr.venta != null ? ` · venta ${plata(pr.venta)}` : data.modo === 'alta' ? ' · sin precio de venta' : '';
   toast(data.modo === 'alta' ? `✓ ${data.sku} creado en los tres locales (stock 0)${conPrecio}` : data.cambios || data.precios?.aplicados ? `✓ ${data.sku} guardado${data.cambios ? ` · ${data.cambios} dato${data.cambios === 1 ? '' : 's'} cambiado${data.cambios === 1 ? '' : 's'}` : ''}${data.precios?.aplicados ? conPrecio : ''}` : `${data.sku}: no había nada para cambiar`, 'success');
   if (otro) {
@@ -3339,9 +3389,10 @@ function pintarSugeridoAlta() {
     <span class="mini">para arriba a</span> ${REDONDEOS.filter(Boolean).map(x => `<button type="button" class="fchip${x === u ? ' on' : ''}" onclick="ALTA.sugRed=${x}; pintarSugeridoAlta()">$ ${x.toLocaleString('es-AR')}</button>`).join(' ')}
     <button type="button" class="pill-pri" onclick="document.getElementById('al-venta').value='${prEnInput(val, 'venta')}'">usar</button></div>`;
 }
+{ const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=55"></script>
+<script src="manual.js?v=56"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
