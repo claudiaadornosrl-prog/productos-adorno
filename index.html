@@ -705,6 +705,23 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .pr-venta { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 10px 14px; border-radius: 18px; background: #f0f9ff; border: 1px solid #bae6fd; }
 .pr-venta-tit { align-self: center; font-weight: 700; color: var(--primary-dark); font-size: 13px; margin-right: 2px; }
 #pr-form select:disabled { opacity: .5; cursor: not-allowed; }
+/* (30-nov, JP: «que entre todo en un solo renglón», opción 2) % Modificación en un renglón de píldoras con el título adentro */
+.pr-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; background: #f0f7fc; border: 1px solid #cfe3f1; border-radius: 28px; padding: 7px 8px 7px 10px; }
+.pr-barra .pil { display: flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #94a3b8; border-radius: 999px; height: 38px; padding: 0 4px 0 13px; white-space: nowrap; margin: 0; box-sizing: border-box; }
+.pr-barra .pil small { color: #475569; font-size: 12px; font-weight: 700; flex: none; }
+.pr-barra .pil select, .pr-barra .pil input:not([type=checkbox]) { font: inherit; font-size: 14px; font-weight: 700; color: var(--text); border: 0; height: 34px; padding: 0 22px 0 2px; background-color: transparent; min-width: 0; box-shadow: none; outline: none; }
+.pr-barra .pil:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,105,161,.2); }
+.pr-barra .pil.prov { flex: 1 1 200px; min-width: 180px; } .pr-barra .pil.prov select { flex: 1; width: 100%; }
+.pr-barra .pil.regla select { width: 128px; } .pr-barra .pil.red select { width: 122px; }
+.pr-barra .pil.pct input { width: 52px; padding: 0 4px; text-align: center; }
+.pr-barra .pil.pct input::placeholder { color: #94a3b8; font-weight: 400; }
+.pr-barra .pil.pr-campos { gap: 4px; padding-bottom: 0; } .pr-barra .pil.pr-campos .fchip { padding: 4px 10px; font-size: 12.5px; }
+.pr-barra .pil.pr-campos .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
+.pr-barra .pil.sw-p { padding: 0 12px; gap: 7px; cursor: pointer; }
+.pr-barra .pil:has(select:disabled) { background: #f8fafc; }
+.pr-barra .pr-dir { width: 30px; height: 30px; flex: none; } .pr-barra .pr-dir .ico { width: 15px; height: 15px; }
+.pr-barra .pill-pri { height: 38px; white-space: nowrap; }
+#pr-ult:empty { display: none; } #pr-ult { margin: 5px 0 0 16px; }
 .pr-red-fila { display: inline-flex; gap: 6px; align-items: center; }
 .pr-dir { width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--primary); background: var(--primary-bg); color: var(--primary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .pr-dir .ico { width: 18px; height: 18px; } .pr-dir.abajo { background: #fff7ed; border-color: var(--amber); color: var(--amber); }
@@ -2204,7 +2221,7 @@ async function resolverPedido(id, estado, donde) {
 // sale de la regla de cada artículo (arranca en «la de cada artículo»), y en la columna «Regla» (oculta al empezar) se ve
 // y se cambia la regla de cada uno. La regla y el redondeo van juntos en el renglón «Precio de venta». Las columnas siguen
 // la cuenta: compra → costo → venta.
-const PR = { modo: 'pct', campos: ['compra'], camposTabla: ['venta'], filas: [], pct: null, redondeo: 0, regla: 'auto', rige: '', prov: null };
+const PR = { modo: 'pct', campos: ['compra'], camposTabla: ['venta'], filas: [], pct: null, redondeo: 0, regla: null, rige: '', prov: null };   // regla null = la de default (prReglaDefault)
 const PR_TXT = { venta: 'Venta', costo: 'Costo', compra: 'Compra', costo_usd: 'Costo USD' };
 const PR_CORTO = { venta: 'V.', costo: 'Cto.', compra: 'Cpra.', costo_usd: 'USD' };
 const PR_ORDEN = ['compra', 'costo', 'venta', 'costo_usd'];
@@ -2278,11 +2295,17 @@ function modoPrecios(m) {
   pintarPanelReglas();
   if (m === 'bitacora') pintarBitacora();
 }
+// (30-nov, JP: «está muy largo el nombre de las reglas … que haya un SKU por regla y una descripción … en la tabla veamos solo
+// el SKU … ordenar las reglas por uso … la de costo por 3 … ponela arriba y siempre por default»; eligió «Costo × 3 para todos»)
+// cada regla tiene su código corto (r.codigo) y la descripción larga (r.nombre); productos_reglas_listar las trae activas
+// primero y la más usada arriba (r.uso = cuántos artículos activos la tienen como suya). La de default es la primera activa.
+const rgCod = r => r ? (r.codigo || r.nombre || '') : '';
+const prReglaDefault = () => { const r = (RG.datos?.reglas || []).find(x => x.activa); return r ? 'r:' + r.id : 'auto'; };
 function prOpcionesRegla() {
   const reglas = (RG.datos?.reglas || []).filter(r => r.activa);
   if (!RG.datos || !prVeCosto()) return '';
-  return `<option value="auto"${PR.regla === 'auto' ? ' selected' : ''}>La de cada artículo</option><option value=""${PR.regla === '' ? ' selected' : ''}>Sin regla (la venta no se toca)</option>`
-    + reglas.map(r => `<option value="r:${r.id}"${PR.regla === 'r:' + r.id ? ' selected' : ''}>${esc(r.nombre)}</option>`).join('');
+  return reglas.map(r => `<option value="r:${r.id}"${PR.regla === 'r:' + r.id ? ' selected' : ''} title="${esc(r.nombre || '')}">${esc(rgCod(r))}</option>`).join('')
+    + `<option value="auto"${PR.regla === 'auto' ? ' selected' : ''}>La de cada artículo</option><option value=""${PR.regla === '' ? ' selected' : ''}>Sin regla</option>`;
 }
 const PR_CHIP = { compra: 'Compra → costo', venta: 'Venta' };
 function prChipVenta() {   // con «Venta» tildado la regla de arriba no se usa: la lista de reglas queda apagada
@@ -2296,21 +2319,20 @@ function pintarFormPrecios() {
   if (PR.modo === 'pct') {
     const campos = prVeCosto() ? ['compra', 'venta'] : ['venta'];
     PR.campos = PR.campos.filter(c => campos.includes(c));
+    if (!prOpcionesRegla()) PR.regla = '';
+    else if (PR.regla == null) PR.regla = prReglaDefault();
     const reglas = prOpcionesRegla();
-    if (!reglas) PR.regla = '';
-    el.innerHTML = `<div class="pr-form">
-      <label><span data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «con discontinuados»).">Proveedor</span><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''}>${esc(p.nombre || p.codigo)} (${esc(p.codigo)})</option>`).join('')}</select></label>
-      <label><span data-ayuda="Cuánto cambian los precios: 8 = suben 8 %, -5 = bajan 5 %. Se aplica a las listas que tildes al lado. Después se puede cambiar el % de cada artículo en la tabla. Vacío = la tabla sale con los precios nuevos en blanco, para cargar a mano los importes que pasó el proveedor (con «Compra → costo», el costo y la venta se calculan solos cuando cargás la compra).">Modificación %</span><input id="pr-pct" inputmode="decimal" placeholder="8 · -5 · vacío" value="${PR.pct == null ? '' : esc(String(PR.pct).replace('.', ','))}" style="min-width:90px;width:136px" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
-      <div class="pr-campos"><span class="mini" data-ayuda="Tildá las listas que cambian. «Compra → costo»: el % va a la lista de compra (precio contado) y el costo se calcula: compra menos el descuento del proveedor. «Venta»: la venta cambia el mismo % (la regla no se usa). Si no tildás «Venta», la venta sale de la regla de abajo (con el costo nuevo), o no se toca si elegís «Sin regla». Se puede tildar solo «Venta» (cambia solo el precio de venta) o solo «Compra → costo».">Aplicar el % a:</span> ${campos.map(c => `<button type="button" class="fchip${PR.campos.includes(c) ? ' on' : ''}" data-c="${c}" onclick="campoPrecio('${c}')">${PR_CHIP[c]}</button>`).join(' ')}</div>
-      <label class="pr-chk sw-fila"><input type="checkbox" class="sw" id="pr-disc"${PR.disc ? ' checked' : ''}> con discontinuados</label>
-    </div>
-    <div class="pr-form"><div class="pr-venta">
-      <span class="pr-venta-tit">Precio de venta</span>
-      ${reglas ? `<label><span data-ayuda="Cómo sale el precio de venta nuevo cuando «Venta» no está tildado: la regla de precio (por ejemplo costo × 3, con IVA incluido) calculada con el costo nuevo. «La de cada artículo» usa la que le corresponde a cada uno (proveedor, Nivel 3, 2, 1, general); «Sin regla» no toca la venta. Con «Venta» tildado, la venta cambia el % y esta lista queda apagada. En la columna «Regla» de la tabla se ve la de cada artículo y se cambia. Las reglas se arman en 📐 Reglas.">Regla</span><select id="pr-regla" onchange="prOpcion()">${reglas}</select></label>` : ''}
-      <label><span data-ayuda="Cómo se redondea el precio de venta nuevo: al múltiplo que elijas, para arriba (la flechita para arriba, de entrada) o para abajo (tocá la flechita). «El de la regla» = el redondeo que tiene cargado cada regla (sin regla, al peso).">Redondeo</span><span class="pr-red-fila"><select id="pr-red" onchange="prOpcion()">${REDONDEOS.map(u => `<option value="${u}"${(PR.redondeo || 0) === u ? ' selected' : ''}>${u ? 'a $ ' + u.toLocaleString('es-AR') : 'el de la regla / al peso'}</option>`).join('')}</select><button type="button" id="pr-dir" class="pr-dir${PR.redAbajo ? ' abajo' : ''}" onclick="prDireccion()" title="${PR.redAbajo ? 'Redondea para abajo: tocá para redondear para arriba' : 'Redondea para arriba: tocá para redondear para abajo'}" aria-label="Dirección del redondeo">${prFlecha(PR.redAbajo)}</button></span></label>
+    // (30-nov, JP: «que entre todo en un solo renglón», eligió la opción 2) píldoras con el título adentro, sin títulos arriba
+    el.innerHTML = `<div class="pr-barra">
+      <label class="pil prov"><small data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «discont.»).">Proveedor</small><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''} title="Código ${esc(p.codigo)}">${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
+      <label class="pil pct"><small data-ayuda="La modificación en %: 8 = suben 8 %, -5 = bajan 5 %. Se aplica a las listas que prendas al lado. Después se puede cambiar el % de cada artículo en la tabla. Vacío = la tabla sale con los precios nuevos en blanco, para cargar a mano los importes que pasó el proveedor (con «Compra → costo», el costo y la venta se calculan solos cuando cargás la compra).">%</small><input id="pr-pct" inputmode="decimal" placeholder="vacío" value="${PR.pct == null ? '' : esc(String(PR.pct).replace('.', ','))}" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
+      <div class="pil pr-campos"><small data-ayuda="A qué listas se aplica el %. «Compra → costo»: el % va a la lista de compra (precio contado) y el costo se calcula: compra menos el descuento del proveedor. «Venta»: la venta cambia el mismo % (la regla no se usa). Si no prendés «Venta», la venta sale de la regla (con el costo nuevo), o no se toca si elegís «Sin regla». Se puede prender solo «Venta» (cambia solo el precio de venta) o solo «Compra → costo».">a</small>${campos.map(c => `<button type="button" class="fchip${PR.campos.includes(c) ? ' on' : ''}" data-c="${c}" onclick="campoPrecio('${c}')">${PR_CHIP[c]}</button>`).join('')}</div>
+      ${reglas ? `<label class="pil regla"><small data-ayuda="Cómo sale el precio de venta nuevo cuando «Venta» no está prendido: la regla de precio calculada con el costo nuevo. Arranca en la más usada (Costo × 3) para todos los artículos; las reglas están ordenadas por uso. «La de cada artículo» usa la que le corresponde a cada uno (proveedor, Nivel 3, 2, 1, general); «Sin regla» no toca la venta. Con «Venta» prendido, la venta cambia el % y esta lista queda apagada. En la columna «Regla» de la tabla se ve y se cambia la de cada artículo. Las reglas se arman en 📐 Reglas.">Regla</small><select id="pr-regla" onchange="prOpcion()">${reglas}</select></label>` : ''}
+      <div class="pil red"><small data-ayuda="Cómo se redondea el precio de venta nuevo: al múltiplo que elijas, para arriba (la flechita para arriba, de entrada) o para abajo (tocá la flechita). «El de la regla» = el redondeo que tiene cargado cada regla (sin regla, al peso).">Redondeo</small><select id="pr-red" onchange="prOpcion()">${REDONDEOS.map(u => `<option value="${u}"${(PR.redondeo || 0) === u ? ' selected' : ''}>${u ? 'a $ ' + u.toLocaleString('es-AR') : 'de la regla'}</option>`).join('')}</select><button type="button" id="pr-dir" class="pr-dir${PR.redAbajo ? ' abajo' : ''}" onclick="prDireccion()" title="${PR.redAbajo ? 'Redondea para abajo: tocá para redondear para arriba' : 'Redondea para arriba: tocá para redondear para abajo'}" aria-label="Dirección del redondeo">${prFlecha(PR.redAbajo)}</button></div>
+      <label class="pil sw-p" title="Con los artículos discontinuados"><input type="checkbox" class="sw sw-chico" id="pr-disc"${PR.disc ? ' checked' : ''}><small>discont.</small></label>
       <button class="pill-pri" onclick="armarPct()">Armar la tabla</button>
-      <span class="mini" id="pr-ult"></span>
-    </div></div>`;
+    </div>
+    <div class="mini" id="pr-ult"></div>`;
     prChipVenta();
   } else if (PR.modo === 'pegar') {
     el.innerHTML = `<div class="pr-form col">
@@ -2331,8 +2353,8 @@ async function prProvElegido() {
   const { data, error } = await sb.rpc('productos_aumento_ultimo', { p_prov: prov });
   if (error || document.getElementById('pr-prov')?.value !== prov) return;
   const sel = document.getElementById('pr-regla'), red = document.getElementById('pr-red');
-  const clave = !data ? 'auto' : data.regla_clave === 'sin' ? '' : data.regla_clave;
-  sel.value = [...sel.options].some(o => o.value === clave) ? clave : 'auto';
+  const clave = !data ? prReglaDefault() : data.regla_clave === 'sin' ? '' : data.regla_clave;
+  sel.value = [...sel.options].some(o => o.value === clave) ? clave : prReglaDefault();
   if (data) {   // redondeo negativo = para abajo (-1 = el de la regla, para abajo)
     const rv = Math.abs(Number(data.redondeo || 0)), u = rv === 1 ? 0 : rv;
     if (red && [...red.options].some(o => Number(o.value) === u)) red.value = String(u);
@@ -2477,7 +2499,7 @@ function prSugerir(f, clave) {
     r = reglas.find(x => 'r:' + x.id === clave);
     if (!r) return { motivo: 'no encontré esa regla' };
   }
-  const esUsd = r.base === 'costo_usd', s = { regla_id: r.id, regla: r.nombre, base: r.base };
+  const esUsd = r.base === 'costo_usd', s = { regla_id: r.id, regla: rgCod(r), regla_desc: r.nombre, base: r.base };
   // con la tabla en blanco, la venta espera a que se cargue la compra (o el costo) nueva de ese artículo
   if (prEnBlanco() && PR.camposTabla.includes('costo') && !prValido(f.nuevo.costo)) return Object.assign(s, { motivo: 'falta cargar la compra nueva' });
   const base = esUsd ? f.act.costo_usd : PR.camposTabla.includes('costo') && prValido(f.nuevo.costo) ? f.nuevo.costo : f.act.costo;
@@ -2513,14 +2535,14 @@ function prCuentaTexto(sg) {
 // cambiar desde ahí») la regla de cada artículo en una lista para cambiarla, «cambiada» si no es la de arriba, y la cuenta
 function prReglaNombre(f) {
   const k = prReglaEfectiva(f), r = (RG.datos?.reglas || []).find(x => 'r:' + x.id === k);
-  return r ? r.nombre : 'Sin regla';
+  return r ? rgCod(r) : 'Sin regla';
 }
 function prReglaCelda(f, i) {
   const propia = f.sugDB?.regla_id ? 'r:' + f.sugDB.regla_id : '', ef = prReglaEfectiva(f);
   const deArriba = PR.regla === 'auto' ? propia : PR.regla;
   const cambiada = f.regla !== undefined && f.regla !== deArriba;
   const opts = `<option value=""${ef === '' ? ' selected' : ''}>Sin regla</option>` + (RG.datos?.reglas || []).filter(r => r.activa || 'r:' + r.id === ef)
-    .map(r => `<option value="r:${r.id}"${'r:' + r.id === ef ? ' selected' : ''}>${esc(r.nombre)}${'r:' + r.id === propia ? ' (la suya)' : ''}</option>`).join('');
+    .map(r => `<option value="r:${r.id}"${'r:' + r.id === ef ? ' selected' : ''} title="${esc(r.nombre || '')}">${esc(rgCod(r))}${'r:' + r.id === propia ? ' (la suya)' : ''}</option>`).join('');
   const sg = f.sug;
   const cuenta = f.mano.venta ? 'la venta está cambiada a mano' : sg ? (sg.sugerido ? `${cuentaSugerido(sg)} → ${sg.abajo ? '↓' : '↑'} ${esc(redTxt(sg.redondeo))}` : `<span class="chip amber">${esc(sg.motivo || 'sin sugerido')}</span>`)
     : PR.campos.includes('venta') ? 'la venta cambia el %' : 'la venta no se toca';
@@ -2789,7 +2811,7 @@ function prParaGrabar() {
 }
 // lo que eligió arriba, para la bitácora
 function prCabecera() {
-  let reglaTxt = !prConRegla() || !PR.camposTabla.includes('venta') || PR.campos.includes('venta') ? null : PR.regla === 'auto' ? 'la de cada artículo' : PR.regla ? ((RG.datos?.reglas || []).find(r => 'r:' + r.id === PR.regla)?.nombre || null) : null;
+  let reglaTxt = !prConRegla() || !PR.camposTabla.includes('venta') || PR.campos.includes('venta') ? null : PR.regla === 'auto' ? 'la de cada artículo' : PR.regla ? (rgCod((RG.datos?.reglas || []).find(r => 'r:' + r.id === PR.regla)) || null) : null;
   const cambiadas = PR.modo === 'pct' ? PR.filas.filter(f => f.regla !== undefined && prParaAplicar(f)).length : 0;
   if (cambiadas) reglaTxt = (reglaTxt || 'sin regla') + ` (${cambiadas} con otra regla)`;
   return { modo: PR.modo === 'pegar' ? 'pegar' : 'pct', proveedor_codigo: PR.prov?.codigo || null, proveedor_nombre: PR.prov?.nombre || null,
@@ -3044,27 +3066,30 @@ async function pintarPanelReglas() {
       multiplicador; lo importado, el costo en dólares por el multiplicador de su tramo y por el dólar oficial BNA del día. Ya incluye el IVA y se
       redondea para arriba. Si a un artículo le corresponden varias reglas, vale la más específica: proveedor, después Nivel 3, Nivel 2 y Nivel 1;
       la general, para todo lo demás. A los que llevan bolsa (🛍, en la ficha) se les suma el importe de la bolsa antes de redondear. Una regla
-      no cambia ningún precio sola: se aplica con «Armar la tabla».</p>
+      no cambia ningún precio sola: se aplica con «Armar la tabla». Están ordenadas por uso (a cuántos artículos activos les corresponde cada
+      una); la de más arriba es la que arranca en «Armar la tabla».</p>
     <div id="rg-form"></div>
-    <div style="overflow-x:auto;margin-top:8px"><table class="compacta rg-tabla"><thead><tr><th>Regla</th><th>Para</th><th>Base</th><th>Multiplicador</th><th>Redondeo</th><th>Notas</th><th>Cambiada</th>${ed ? '<th></th>' : ''}</tr></thead>
+    <div style="overflow-x:auto;margin-top:8px"><table class="compacta rg-tabla"><thead><tr><th title="El código corto (lo que se ve en las listas y en la tabla de precios) y abajo la descripción">Regla</th><th class="num" title="A cuántos artículos activos les corresponde esta regla (la suya)">Uso</th><th>Para</th><th>Base</th><th>Multiplicador</th><th>Redondeo</th><th>Notas</th><th>Cambiada</th>${ed ? '<th></th>' : ''}</tr></thead>
     <tbody>${(d.reglas || []).map(r => `<tr${r.activa ? '' : ' class="apagada" title="Desactivada"'}>
-      <td><b>${esc(r.nombre)}</b>${r.activa ? '' : ' <span class="chip gray">apagada</span>'}</td><td>${aplicaTxt(r)}</td><td class="mini">${baseTxt(r.base)}</td>
+      <td><b>${esc(rgCod(r))}</b>${r.activa ? '' : ' <span class="chip gray">apagada</span>'}${r.codigo && r.nombre ? `<div class="mini">${esc(r.nombre)}</div>` : ''}</td>
+      <td class="num mini">${r.uso != null ? Number(r.uso).toLocaleString('es-AR') : '—'}</td><td>${aplicaTxt(r)}</td><td class="mini">${baseTxt(r.base)}</td>
       <td>${tramosTxt(r)}</td><td class="mini">${redTxt(r.redondeo)}</td><td class="mini rec" title="${esc(r.notas || '')}">${esc(r.notas || '')}</td>
       <td class="mini">${esc(nombreLindo(r.actualizado_por) || '')}${r.actualizado_at ? '<br>' + fechaHora(r.actualizado_at) : ''}</td>
       ${ed ? `<td class="acc"><button class="ib" onclick="editarRegla(${r.id})" title="Cambiar la regla" aria-label="Cambiar"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
         <button class="ib rojo" onclick="borrarRegla(${r.id})" title="Borrar la regla" aria-label="Borrar"><svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></td>` : ''}
-    </tr>`).join('') || `<tr><td colspan="${ed ? 8 : 7}" class="mini">Todavía no hay reglas.</td></tr>`}</tbody></table></div></div>`;
+    </tr>`).join('') || `<tr><td colspan="${ed ? 9 : 8}" class="mini">Todavía no hay reglas.</td></tr>`}</tbody></table></div></div>`;
 }
 function editarRegla(id) {
   const el = document.getElementById('rg-form'); if (!el || !RG.datos) return;
   const v = ALTA.vocab || { proveedores: [], arbol: [] };
-  const r = id ? (RG.datos.reglas || []).find(x => x.id === id) : { nombre: '', base: 'costo', tramos: [{ desde: 0, mult: 3 }], redondeo: 1000, activa: true };
+  const r = id ? (RG.datos.reglas || []).find(x => x.id === id) : { codigo: '', nombre: '', base: 'costo', tramos: [{ desde: 0, mult: 3 }], redondeo: 1000, activa: true };
   if (!r) return;
   RG.edit = { id: id || null, base: r.base || 'costo', tramos: (r.tramos || [{ desde: 0, mult: 3 }]).map(t => ({ desde: Number(t.desde) || 0, mult: Number(t.mult) })) };
   const grupos = [...new Set((v.arbol || []).map(x => x.grupo))];
   const provSel = String(r.proveedor_codigo || '').trim().toUpperCase();
   el.innerHTML = `<div class="pr-form">
-    <label style="flex:1;min-width:220px">Nombre<input id="rg-nombre" maxlength="80" value="${esc(r.nombre || '')}" placeholder="Ej.: Vajilla de FGR × 2,8"></label>
+    <label style="min-width:150px;width:170px" title="El nombre corto que se ve en las listas y en la tabla de precios">Código<input id="rg-codigo" maxlength="20" value="${esc(r.codigo || '')}" placeholder="Ej.: FGR × 2,8"></label>
+    <label style="flex:1;min-width:220px">Descripción<input id="rg-nombre" maxlength="80" value="${esc(r.nombre || '')}" placeholder="Ej.: Vajilla de FGR: costo × 2,8"></label>
     <label>Proveedor<select id="rg-prov"><option value="">— todos —</option>${(v.proveedores || []).map(p => `<option value="${esc(p.codigo)}"${String(p.codigo).trim().toUpperCase() === provSel ? ' selected' : ''}>${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
     <label>Nivel 1<select id="rg-grupo" onchange="rgGrupo()"><option value="">— todos —</option>${grupos.map(g => `<option value="${esc(g)}"${g === r.grupo ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
     <label>Nivel 2<select id="rg-cat"><option value="">— todas —</option></select></label>
@@ -3078,7 +3103,7 @@ function editarRegla(id) {
   </div>`;
   rgGrupo(r.categoria);
   pintarTramos();
-  setTimeout(() => document.getElementById('rg-nombre')?.focus(), 50);
+  setTimeout(() => document.getElementById('rg-codigo')?.focus(), 50);
 }
 function rgGrupo(catSel) {
   const g = document.getElementById('rg-grupo').value, sel = document.getElementById('rg-cat');
@@ -3111,10 +3136,11 @@ async function guardarRegla() {
   const g = id => (document.getElementById(id)?.value ?? '').trim();
   const tramos = RG.edit.tramos.map((t, i) => ({ desde: i ? t.desde : 0, mult: t.mult }));
   if (tramos.some(t => t.mult == null || isNaN(t.mult) || t.desde == null || isNaN(t.desde))) return toast('Revisá los números de los tramos (por ejemplo 3 o 2,25).', 'error');
-  const p = { id: RG.edit.id, nombre: g('rg-nombre'), proveedor_codigo: g('rg-prov'), grupo: g('rg-grupo'), categoria: g('rg-cat'), clasificacion: g('rg-cla'),
+  const p = { id: RG.edit.id, codigo: g('rg-codigo'), nombre: g('rg-nombre'), proveedor_codigo: g('rg-prov'), grupo: g('rg-grupo'), categoria: g('rg-cat'), clasificacion: g('rg-cla'),
     base: RG.edit.base, tramos, redondeo: Number(g('rg-red')), notas: g('rg-notas'), activa: document.getElementById('rg-activa').checked };
-  if (!p.nombre) return toast('Poné un nombre para la regla.', 'error');
-  const reg = await registrarQuien('productos.precio', { accion: p.id ? 'cambiar regla de precio' : 'nueva regla de precio', regla: p.nombre });
+  if (!p.codigo) return toast('Poné el código de la regla: un nombre corto (por ejemplo Costo × 3).', 'error');
+  if (!p.nombre) return toast('Poné la descripción de la regla.', 'error');
+  const reg = await registrarQuien('productos.precio', { accion: p.id ? 'cambiar regla de precio' : 'nueva regla de precio', regla: p.codigo });
   if (!reg) return;
   const { error } = await reg.db.rpc('productos_regla_guardar', { p, p_registro: reg.id || null });
   if (error) return avisoError(error);
@@ -3122,8 +3148,8 @@ async function guardarRegla() {
 }
 async function borrarRegla(id) {
   const r = (RG.datos?.reglas || []).find(x => x.id === id); if (!r) return;
-  if (!confirm(`¿Borrar la regla «${r.nombre}»?\n\nNo cambia ningún precio: solo deja de sugerir con ella. Si es por un tiempo, mejor apagá «activa».`)) return;
-  const reg = await registrarQuien('productos.precio', { accion: 'borrar regla de precio', regla: r.nombre });
+  if (!confirm(`¿Borrar la regla «${rgCod(r)}»?\n\nNo cambia ningún precio: solo deja de sugerir con ella. Si es por un tiempo, mejor apagá «activa».`)) return;
+  const reg = await registrarQuien('productos.precio', { accion: 'borrar regla de precio', regla: rgCod(r) });
   if (!reg) return;
   const { error } = await reg.db.rpc('productos_regla_borrar', { p_id: id });
   if (error) return avisoError(error);
@@ -3205,7 +3231,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=46"></script>
+<script src="manual.js?v=47"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
