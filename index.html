@@ -1055,15 +1055,12 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
     <section id="content-pedidos" class="tab-content">
       <div class="card">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <h3 style="margin:0;flex:1">📝 Pedidos de corrección de los locales</h3>
+          <h3 style="margin:0;flex:1"><span data-ayuda="Los dejan los locales desde Stock (📝 en la tarjeta del artículo) cuando algo de un artículo está mal: la descripción, el precio, el proveedor, la foto… Corregilo donde corresponda (hasta el 1-ene, en el Dragonfish o con ➕ Nuevo en Artículos) y marcalo ✅ Hecho, o Descartar si no hay que cambiar nada. A quien lo pidió le llega el aviso con tu respuesta.">📝 Pedidos de corrección de los locales</span></h3>
           <span class="pc-filtro" id="pc-filtro">
             <button class="fchip on" data-e="pendiente" onclick="filtroPedidos('pendiente')">⏳ Pendientes</button>
             <button class="fchip" data-e="resueltos" onclick="filtroPedidos('resueltos')">✅ Resueltos</button>
           </span>
         </div>
-        <p class="mini" style="margin:8px 0 0">Los dejan los locales desde Stock (📝 en la tarjeta del artículo) cuando algo de un artículo está mal: la descripción,
-          el precio, el proveedor, la foto… Corregilo donde corresponda (hasta el 1-ene, en el Dragonfish o con ➕ Altas) y marcalo
-          <b>✅ Hecho</b>, o <b>Descartar</b> si no hay que cambiar nada. A quien lo pidió le llega el aviso con tu respuesta.</p>
       </div>
       <div id="pc-lista"></div>
     </section>
