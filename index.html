@@ -556,7 +556,7 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .chip.ped-chip { background: #facc15; color: #713f12; font-weight: 700; cursor: pointer; }
 .fchip#pf-pedido { background: #fef9c3; border-color: #facc15; color: #713f12; } .fchip#pf-pedido.on { background: #facc15; color: #713f12; }
 .nuevo-wrap { position: relative; }
-.nuevo-menu { position: absolute; top: 42px; right: 0; z-index: 30; width: 320px; background: #fff; border: 1px solid #cbd5e1; border-radius: 18px; box-shadow: 0 10px 30px rgba(15,23,42,.18); padding: 8px; }
+.nuevo-menu { position: absolute; top: 42px; right: 0; z-index: 30; width: 270px; background: #fff; border: 1px solid #cbd5e1; border-radius: 18px; box-shadow: 0 10px 30px rgba(15,23,42,.18); padding: 8px; }
 .nuevo-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--text); }
 .nuevo-menu button:hover { background: #f0f7fc; } .nuevo-menu b { display: block; } .nuevo-menu small { color: #475569; font-size: 12px; }
 /* (30-nov, JP) ➕ Nuevo → Varios artículos: planilla para escribir o pegar desde Excel */
@@ -1073,9 +1073,9 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
         <span class="nuevo-wrap" id="p-nuevo" style="display:none">
           <button class="pill-pri" onclick="menuNuevo(event)" title="Crear artículos">➕ Nuevo ▾</button>
           <div class="nuevo-menu" id="p-nuevo-menu" hidden>
-            <button id="pn-uno" onclick="menuNuevo(); abrirAlta()"><b>➕ Un artículo</b><small>Cargar un artículo nuevo, con categoría, origen y material.</small></button>
-            <button id="pn-varios" onclick="menuNuevo(); abrirVarios()"><b>📋 Varios artículos</b><small>Alta rápida: una planilla para escribir o pegar desde Excel. Alcanza con código, descripción y proveedor.</small></button>
-            <button id="pn-pend" onclick="menuNuevo(); switchTab('altas')"><b>📥 Pendientes para el Dragonfish</b><small>Los borradores cargados y el CSV para importar (hasta el 1-ene).</small></button>
+            <button id="pn-uno" onclick="menuNuevo(); abrirAlta()" title="Cargar un artículo nuevo, con categoría, origen y material."><b>➕ Un artículo</b></button>
+            <button id="pn-varios" onclick="menuNuevo(); abrirVarios()" title="Alta rápida: una planilla para escribir o pegar desde Excel. Alcanza con código, descripción y proveedor."><b>📋 Varios artículos</b></button>
+            <button id="pn-pend" onclick="menuNuevo(); switchTab('altas')" title="Los borradores cargados y el CSV para importar (hasta el 1-ene)."><b>📥 Pendientes para el Dragonfish</b></button>
           </div>
         </span>
       </div>
@@ -1536,6 +1536,8 @@ function filtroProveedor(cod) {
 function menuNuevo(ev) {
   const m = document.getElementById('p-nuevo-menu'); if (!m) return;
   if (ev) { ev.stopPropagation(); m.hidden = !m.hidden; } else m.hidden = true;
+  // si el botón quedó contra el borde izquierdo (pantalla angosta), el menú se abre hacia la derecha para no salirse
+  if (!m.hidden) { m.style.right = ''; m.style.left = ''; if (m.getBoundingClientRect().left < 8) { m.style.right = 'auto'; m.style.left = '0'; } }
 }
 document.addEventListener('click', () => { const m = document.getElementById('p-nuevo-menu'); if (m) m.hidden = true; });
 function pedidosMapa(filas) {
