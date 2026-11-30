@@ -684,7 +684,13 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .pr-tabla .pr-in.cambia { border-color: var(--primary); background: var(--primary-bg); font-weight: 600; }
 .pr-tabla .pr-in.mal { border-color: var(--red); background: var(--red-bg); }
 .pr-raro { color: var(--red); font-weight: 700; }
-.pr-pie { position: sticky; top: 0; z-index: 3; margin-bottom: 8px; }
+/* (30-nov, JP: «que entre en un solo bloque», opción 2) el resumen (cuántos, rige desde, Excel, Grabar) va en el renglón del título */
+.pr-res { flex: 1 1 420px; min-width: 0; font-size: 13.5px; } .pr-res:empty { display: none; }
+.pr-res > div { justify-content: flex-end; } .pr-res > div > div:first-child { text-align: right; min-width: 200px !important; }
+.pr-res .pill-no, .pr-res .pill-pri { height: 32px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
+.pr-res .pr-rige { flex-direction: row; align-items: center; gap: 6px; border: 1.5px solid #94a3b8; border-radius: 999px; height: 32px; padding: 0 4px 0 12px; font-size: 12px; color: #475569; background: #fff; white-space: nowrap; }
+.pr-res .pr-rige input { border: 0 !important; padding: 0 6px !important; height: 26px; background: transparent; font-size: 13px !important; outline: none; }
+@media (min-width: 1100px) { #content-precios > .card.pr-cabeza { position: sticky; top: 0; z-index: 3; } }
 /* (27-nov) aumentos: casilla por artículo, % editable, la venta por regla, fecha desde la que rige, bitácora y globitos de ayuda */
 .pr-tabla th.pr-tilde, .pr-tabla td.pr-tilde { width: 28px; text-align: center; padding-left: 6px; padding-right: 2px; }
 .pr-tabla tr.pr-off td:not(.pr-tilde) { opacity: .45; }
@@ -713,7 +719,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .pr-barra .pil:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,105,161,.2); }
 .pr-barra .pil.prov { flex: 1 1 200px; min-width: 180px; } .pr-barra .pil.prov select { flex: 1; width: 100%; }
 .pr-barra .pil.regla select { width: 128px; } .pr-barra .pil.red select { width: 122px; }
-.pr-barra .pil.pct input { width: 52px; padding: 0 4px; text-align: center; }
+.pr-barra .pil.pct input { width: 84px; padding: 0 4px; text-align: center; }
+/* (30-nov, JP) el título «Proveedor» se ve solo mientras no hay uno elegido */
+.pr-barra .pil.prov:not(:has(option[value=""]:checked)) small { display: none; }
 .pr-barra .pil.pct input::placeholder { color: #94a3b8; font-weight: 400; }
 .pr-barra .pil.pr-campos { gap: 4px; padding-bottom: 0; } .pr-barra .pil.pr-campos .fchip { padding: 4px 10px; font-size: 12.5px; }
 .pr-barra .pil.pr-campos .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
@@ -984,15 +992,16 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
     <!-- (25-nov-2026, JP: «por el momento, excel, también podemos armar una tabla dentro del módulo, que le ajuste por % y
          después que redondeen a mano») precios en bloque; solo Oficina (productos.precio) -->
     <section id="content-precios" class="tab-content">
-      <div class="card">
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <h3 style="margin:0;flex:1"><span id="pr-titulo" data-ayuda="Precios en bloque">💲 Precios en bloque</span></h3>
+      <div class="card pr-cabeza">
+        <div style="display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap">
+          <h3 style="margin:0"><span id="pr-titulo" data-ayuda="Precios en bloque">💲 Precios</span></h3>
           <span class="pc-filtro" id="pr-modo">
             <button class="fchip on" data-m="pct" onclick="modoPrecios('pct')">% Modificación</button>
-            <button class="fchip" data-m="pegar" onclick="modoPrecios('pegar')">📋 Pegar desde Excel</button>
+            <button class="fchip" data-m="pegar" title="Pegar desde Excel" onclick="modoPrecios('pegar')">📋 Pegar</button>
             <button class="fchip" data-m="reglas" onclick="modoPrecios('reglas')">📐 Reglas</button>
             <button class="fchip" data-m="bitacora" onclick="modoPrecios('bitacora')">🕘 Bitácora</button>
           </span>
+          <div id="pr-resumen" class="pr-res"></div>
         </div>
         <div id="pr-form"></div>
       </div>
@@ -2221,7 +2230,7 @@ async function resolverPedido(id, estado, donde) {
 // sale de la regla de cada artículo (arranca en «la de cada artículo»), y en la columna «Regla» (oculta al empezar) se ve
 // y se cambia la regla de cada uno. La regla y el redondeo van juntos en el renglón «Precio de venta». Las columnas siguen
 // la cuenta: compra → costo → venta.
-const PR = { modo: 'pct', campos: ['compra'], camposTabla: ['venta'], filas: [], pct: null, redondeo: 0, regla: null, rige: '', prov: null };   // regla null = la de default (prReglaDefault)
+const PR = { modo: 'pct', campos: ['compra'], camposTabla: ['venta'], filas: [], pct: null, fijo: null, redondeo: 0, regla: null, rige: '', prov: null };   // regla null = la de default (prReglaDefault)
 const PR_TXT = { venta: 'Venta', costo: 'Costo', compra: 'Compra', costo_usd: 'Costo USD' };
 const PR_CORTO = { venta: 'V.', costo: 'Cto.', compra: 'Cpra.', costo_usd: 'USD' };
 const PR_ORDEN = ['compra', 'costo', 'venta', 'costo_usd'];
@@ -2290,7 +2299,7 @@ async function abrirPrecios() {
 function modoPrecios(m) {
   PR.modo = m; PR.filas = [];
   document.querySelectorAll('#pr-modo .fchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  document.getElementById('pr-tabla').innerHTML = '';
+  document.getElementById('pr-tabla').innerHTML = ''; prSinResumen();
   pintarFormPrecios();
   pintarPanelReglas();
   if (m === 'bitacora') pintarBitacora();
@@ -2325,7 +2334,7 @@ function pintarFormPrecios() {
     // (30-nov, JP: «que entre todo en un solo renglón», eligió la opción 2) píldoras con el título adentro, sin títulos arriba
     el.innerHTML = `<div class="pr-barra">
       <label class="pil prov"><small data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «discont.»).">Proveedor</small><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''} title="Código ${esc(p.codigo)}">${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
-      <label class="pil pct"><small data-ayuda="La modificación en %: 8 = suben 8 %, -5 = bajan 5 %. Se aplica a las listas que prendas al lado. Después se puede cambiar el % de cada artículo en la tabla. Vacío = la tabla sale con los precios nuevos en blanco, para cargar a mano los importes que pasó el proveedor (con «Compra → costo», el costo y la venta se calculan solos cuando cargás la compra).">%</small><input id="pr-pct" inputmode="decimal" placeholder="vacío" value="${PR.pct == null ? '' : esc(String(PR.pct).replace('.', ','))}" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
+      <label class="pil pct"><small data-ayuda="La modificación. Con el signo %, es un porcentaje: 10% = suben 10 %, -5% = bajan 5 %. El número solo es un importe fijo en pesos que se le suma a cada precio: 1000 = suben $ 1.000, -500 = bajan $ 500. Se aplica a las listas que prendas al lado. Después se puede cambiar el % de cada artículo en la tabla. Vacío = la tabla sale con los precios nuevos en blanco, para cargar a mano los importes que pasó el proveedor (con «Compra → costo», el costo y la venta se calculan solos cuando cargás la compra).">Modif.</small><input id="pr-pct" placeholder="10% o 1000" value="${PR.fijo != null ? esc(String(PR.fijo).replace('.', ',')) : PR.pct == null || Number.isNaN(PR.pct) ? '' : esc(String(PR.pct).replace('.', ',')) + '%'}" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
       <div class="pil pr-campos"><small data-ayuda="A qué listas se aplica el %. «Compra → costo»: el % va a la lista de compra (precio contado) y el costo se calcula: compra menos el descuento del proveedor. «Venta»: la venta cambia el mismo % (la regla no se usa). Si no prendés «Venta», la venta sale de la regla (con el costo nuevo), o no se toca si elegís «Sin regla». Se puede prender solo «Venta» (cambia solo el precio de venta) o solo «Compra → costo».">a</small>${campos.map(c => `<button type="button" class="fchip${PR.campos.includes(c) ? ' on' : ''}" data-c="${c}" onclick="campoPrecio('${c}')">${PR_CHIP[c]}</button>`).join('')}</div>
       ${reglas ? `<label class="pil regla"><small data-ayuda="Cómo sale el precio de venta nuevo cuando «Venta» no está prendido: la regla de precio calculada con el costo nuevo. Arranca en la más usada (Costo × 3) para todos los artículos; las reglas están ordenadas por uso. «La de cada artículo» usa la que le corresponde a cada uno (proveedor, Nivel 3, 2, 1, general); «Sin regla» no toca la venta. Con «Venta» prendido, la venta cambia el % y esta lista queda apagada. En la columna «Regla» de la tabla se ve y se cambia la de cada artículo. Las reglas se arman en 📐 Reglas.">Regla</small><select id="pr-regla" onchange="prOpcion()">${reglas}</select></label>` : ''}
       <div class="pil red"><small data-ayuda="Cómo se redondea el precio de venta nuevo: al múltiplo que elijas, para arriba (la flechita para arriba, de entrada) o para abajo (tocá la flechita). «El de la regla» = el redondeo que tiene cargado cada regla (sin regla, al peso).">Redondeo</small><select id="pr-red" onchange="prOpcion()">${REDONDEOS.map(u => `<option value="${u}"${(PR.redondeo || 0) === u ? ' selected' : ''}>${u ? 'a $ ' + u.toLocaleString('es-AR') : 'de la regla'}</option>`).join('')}</select><button type="button" id="pr-dir" class="pr-dir${PR.redAbajo ? ' abajo' : ''}" onclick="prDireccion()" title="${PR.redAbajo ? 'Redondea para abajo: tocá para redondear para arriba' : 'Redondea para arriba: tocá para redondear para abajo'}" aria-label="Dirección del redondeo">${prFlecha(PR.redAbajo)}</button></div>
@@ -2378,8 +2387,12 @@ function campoPrecio(c) {   // se tildan y destildan libres (sin ninguna: la ven
 }
 // lo de arriba (%, redondeo, regla, listas) se lee de la pantalla; si ya hay tabla, se recalcula sin volver a buscar
 function prLeerOpciones() {
-  const pct = numAR(document.getElementById('pr-pct')?.value);
-  PR.pct = pct == null || isNaN(pct) ? (pct == null ? null : NaN) : pct;
+  // (30-nov, JP: «si escribo el número solo, ej. 1000, que sume 1000 … si escribo 10%, que le sume 10 %») con % es un
+  // porcentaje (PR.pct); el número solo es un importe fijo en pesos que se suma a cada precio (PR.fijo; negativo resta)
+  const txt = String(document.getElementById('pr-pct')?.value ?? '').trim(), esPct = /%/.test(txt);
+  const n = numAR(txt.replace(/[%+\s]/g, ''));
+  PR.pct = n == null ? null : isNaN(n) ? NaN : esPct ? n : null;
+  PR.fijo = n == null || isNaN(n) || esPct ? null : n;
   PR.redondeo = Number(document.getElementById('pr-red')?.value) || 0;
   PR.regla = document.getElementById('pr-regla')?.value || '';
 }
@@ -2424,12 +2437,13 @@ async function armarPct() {
   const sel = document.getElementById('pr-prov'), prov = sel.value, disc = document.getElementById('pr-disc').checked;
   prLeerOpciones();
   if (!prov) return toast('Elegí el proveedor.', 'error');
-  if (Number.isNaN(PR.pct)) return toast('Ese % no se entiende (por ejemplo 8, o -5 para bajar).', 'error');
+  if (Number.isNaN(PR.pct)) return toast('Esa modificación no se entiende: poné 10% para un porcentaje o 1000 para sumar $ 1.000.', 'error');
+  if (PR.fijo === 0 || PR.pct === 0) return toast('La modificación está en cero: poné 10% o un importe (o dejala vacía para cargar los precios a mano).', 'error');
   if (!PR.campos.length && !PR.regla) return toast('Tildá a qué listas se aplica el % (compra o venta) o elegí una regla para el precio de venta.', 'error');
   // (30-nov-2026, JP: «si dejo la modificación porcentaje vacía, igual me cree la tabla y me deje los valores vacíos») sin %
   // la tabla sale con los precios nuevos en blanco, para cargar a mano lo que pasó el proveedor (prEnBlanco)
   if (PR.pct != null && (PR.pct <= -90 || PR.pct > 300)) return toast('Ese % no parece correcto.', 'error');
-  const el = document.getElementById('pr-tabla'); el.innerHTML = '<div class="empty">Armando la tabla…</div>';
+  const el = document.getElementById('pr-tabla'); el.innerHTML = '<div class="empty">Armando la tabla…</div>'; prSinResumen();
   try {
     const base = [];
     for (let desde = 0; desde < 10000; desde += 1000) {
@@ -2460,11 +2474,12 @@ async function prSugeridosDB(prov, disc) {
 }
 // precio nuevo de cada artículo con lo de arriba: compra (+%) → costo (compra − descuento) → venta (regla o +%);
 // lo cambiado a mano en la tabla se respeta
-const prFactor = () => PR.pct == null || Number.isNaN(PR.pct) ? null : 1 + PR.pct / 100;
+const prFactor = () => PR.fijo != null ? { k: 1, s: PR.fijo } : PR.pct == null || Number.isNaN(PR.pct) ? null : { k: 1 + PR.pct / 100, s: 0 };   // nuevo = hoy × k + s
 // «% Modificación» con el % vacío y alguna lista tildada: los precios nuevos salen en blanco y se cargan a mano
-const prEnBlanco = () => PR.modo === 'pct' && PR.pct == null && PR.campos.length > 0;
+const prEnBlanco = () => PR.modo === 'pct' && PR.pct == null && PR.fijo == null && PR.campos.length > 0;
 function prPorPct(f, c, fac) {
-  if (fac != null && f.act[c] > 0) { f.nuevo[c] = prAjustar(f.act[c] * fac, c); f.pct[c] = PR.pct; }
+  const v = fac != null && f.act[c] > 0 ? f.act[c] * fac.k + fac.s : null;
+  if (v != null && v > 0) { f.nuevo[c] = prAjustar(v, c); if (fac.s) delete f.pct[c]; else f.pct[c] = PR.pct; }
   else { f.nuevo[c] = null; delete f.pct[c]; }
 }
 function prRecalcular() {
@@ -2590,7 +2605,7 @@ async function armarPegado() {
   let campos = r.campos;
   if (!prVeCosto() && campos.some(c => c !== 'venta')) { toast('Costo, compra y costo en dólares no se tocan: tu perfil no ve el costo.', 'error'); campos = campos.filter(c => c === 'venta'); }
   if (!campos.length) return;
-  const el = document.getElementById('pr-tabla'); el.innerHTML = '<div class="empty">Buscando los precios de hoy…</div>';
+  const el = document.getElementById('pr-tabla'); el.innerHTML = '<div class="empty">Buscando los precios de hoy…</div>'; prSinResumen();
   try {
     const act = await preciosActuales(r.filas.map(x => x.sku));
     // (27-nov) si se pegó la compra y no el costo, el costo se calcula: compra − descuento del proveedor
@@ -2688,6 +2703,7 @@ function prReglaOcultaLaPrimeraVez() {
 // descripción; se muestra desde el embudito → Columnas y queda a la vista mientras se trabaja esa tabla (los recálculos no la
 // vuelven a esconder). Pasando el mouse por el código se lee la descripción. id de adorno-tablas: 'descripcion' (sin acento).
 const prDescOculta = () => prOcultarColumna('descripcion');
+const prSinResumen = () => { const r = document.getElementById('pr-resumen'); if (r) r.innerHTML = ''; };   // sin tabla no hay resumen
 // (30-nov, JP: «otra columna pequeña … la casilla que muestra qué productos tienen la variable BOLSA activa y cuáles no, y si
 // desde este apartado marco un artículo y le activo la casilla de BOLSA, que también se modifique en su alta para la próxima»)
 // la llave graba en la ficha (productos_bolsa_marcar: productos_catalogo.temporada + productos_bolsa_marcas, que la
@@ -2717,8 +2733,7 @@ async function prBolsaCambiar(i, inp) {
 function pintarTablaPrecios() {
   const cs = PR.camposTabla, el = document.getElementById('pr-tabla'), conRegla = prConRegla();
   if (conRegla) prReglaOcultaLaPrimeraVez();
-  el.innerHTML = `<div class="card pr-pie" id="pr-resumen"></div>
-    <div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
+  el.innerHTML = `<div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
       <th class="pr-bolsa" title="Si lleva bolsa: a la venta por regla se le suma el importe de la bolsa (📐 Reglas). Prendé o apagá la llave y queda grabado en la ficha del artículo, para la próxima">Bolsa</th>
@@ -2815,7 +2830,7 @@ function prCabecera() {
   const cambiadas = PR.modo === 'pct' ? PR.filas.filter(f => f.regla !== undefined && prParaAplicar(f)).length : 0;
   if (cambiadas) reglaTxt = (reglaTxt || 'sin regla') + ` (${cambiadas} con otra regla)`;
   return { modo: PR.modo === 'pegar' ? 'pegar' : 'pct', proveedor_codigo: PR.prov?.codigo || null, proveedor_nombre: PR.prov?.nombre || null,
-           pct: PR.modo === 'pct' ? PR.pct : null, redondeo: PR.modo !== 'pct' ? null : PR.redAbajo ? -(PR.redondeo || 1) : PR.redondeo || null, regla: reglaTxt, campos: PR.camposTabla,
+           pct: PR.modo === 'pct' ? PR.pct : null, fijo: PR.modo === 'pct' ? PR.fijo ?? null : null, redondeo: PR.modo !== 'pct' ? null : PR.redAbajo ? -(PR.redondeo || 1) : PR.redondeo || null, regla: reglaTxt, campos: PR.camposTabla,
            regla_clave: PR.modo === 'pct' && document.getElementById('pr-regla') ? (PR.regla || 'sin') : null };
 }
 const prAhoraLocal = () => { const d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 16); };   // Argentina (UTC−3)
@@ -2829,7 +2844,7 @@ function resumenPrecios() {
   const costoRaro = prCostoConDto() ? PR.filas.filter(prCostoRaro).length : 0;
   const cargar = PR.filas.filter(f => !f.off && prParaCargar(f)).length;
   el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} para el Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
-    ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">La venta rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
+    ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">Rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
     <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar la tabla (con los precios nuevos de los tildados) a un archivo para Excel. Lo que es para el Dragonfish queda anotado en la bitácora">📥 Excel</button>
     <button class="pill-pri" onclick="aplicarPrecios()" ${items.length ? '' : 'disabled'}>✅ Grabar ${items.length}</button></div>`;
 }
@@ -2898,6 +2913,7 @@ function bitQue(a) {
   const p = [];
   if (a.modo === 'pegar') p.push('Pegado de Excel' + (campos ? ` (${campos})` : ''));
   else if (a.pct != null) p.push(`${a.pct > 0 ? '+' : ''}${Number(a.pct).toLocaleString('es-AR', { maximumFractionDigits: 2 })} %${campos ? ' a ' + campos : ''}`);
+  else if (a.fijo != null) p.push(`${a.fijo > 0 ? '+' : '−'} ${plata(Math.abs(a.fijo))}${campos ? ' a ' + campos : ''}`);
   else if (campos) p.push(`Sin %, cargado a mano (${campos})`);
   if (a.regla) p.push('venta por regla: ' + a.regla);
   if (a.redondeo) { const r = Number(a.redondeo), u = Math.abs(r); p.push((r < 0 ? 'para abajo' : 'para arriba') + (u > 1 ? ' a $ ' + u.toLocaleString('es-AR') : ' (el de la regla)')); }
@@ -3053,21 +3069,16 @@ async function pintarPanelReglas() {
   if (!prVeCosto() && !veo('productos.precio')) { el.innerHTML = '<div class="card mini">Las reglas de precio las ve quien tiene permiso de ver el costo.</div>'; return; }
   el.innerHTML = '<div class="card mini">Cargando las reglas…</div>';
   const d = await cargarReglas();
+  if (PR.modo !== 'reglas') { el.innerHTML = ''; return; }   // cambió de pestaña mientras cargaba
   if (!d) { el.innerHTML = `<div class="alerta">${esc(RG.error || 'No pude cargar las reglas.')}</div>`; return; }
   const ed = !!d.puede_editar;
   el.innerHTML = `<div class="card">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <h3 style="margin:0;flex:1">📐 Reglas de precio</h3>
+      <h3 style="margin:0;flex:1"><span data-ayuda="Así se calcula el precio de venta sugerido: el costo (la compra menos los descuentos de contado) por el multiplicador; lo importado, el costo en dólares por el multiplicador de su tramo y por el dólar oficial BNA del día. Ya incluye el IVA y se redondea para arriba. Si a un artículo le corresponden varias reglas, vale la más específica: proveedor, después Nivel 3, Nivel 2 y Nivel 1; la general, para todo lo demás. A los que llevan bolsa (🛍, en la ficha) se les suma el importe de la bolsa antes de redondear. Una regla no cambia ningún precio sola: se aplica con «Armar la tabla». Están ordenadas por uso (a cuántos artículos activos les corresponde cada una); la de más arriba es la que arranca en «Armar la tabla».">📐 Reglas de precio</span></h3>
       <span class="mini">${dolarTxt(d.dolar)}${ed ? ` <button class="ib" onclick="cargarDolarMano()" title="Si el dólar del día no llegó solo, cargalo a mano" aria-label="Cargar el dólar a mano"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
       <span class="mini" data-ayuda="${esc(bolsaAyuda(d.bolsa))}">${bolsaTxt(d.bolsa)}${ed ? ` <button class="ib" onclick="cargarBolsa()" title="Cambiar el importe de la bolsa" aria-label="Cambiar el importe de la bolsa"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
       ${ed ? '<button class="pill-pri" onclick="editarRegla(null)">➕ Nueva regla</button>' : ''}
     </div>
-    <p class="mini" style="margin:6px 0 0">Así se calcula el precio de venta sugerido: el costo (la compra menos los descuentos de contado) por el
-      multiplicador; lo importado, el costo en dólares por el multiplicador de su tramo y por el dólar oficial BNA del día. Ya incluye el IVA y se
-      redondea para arriba. Si a un artículo le corresponden varias reglas, vale la más específica: proveedor, después Nivel 3, Nivel 2 y Nivel 1;
-      la general, para todo lo demás. A los que llevan bolsa (🛍, en la ficha) se les suma el importe de la bolsa antes de redondear. Una regla
-      no cambia ningún precio sola: se aplica con «Armar la tabla». Están ordenadas por uso (a cuántos artículos activos les corresponde cada
-      una); la de más arriba es la que arranca en «Armar la tabla».</p>
     <div id="rg-form"></div>
     <div style="overflow-x:auto;margin-top:8px"><table class="compacta rg-tabla"><thead><tr><th title="El código corto (lo que se ve en las listas y en la tabla de precios) y abajo la descripción">Regla</th><th class="num" title="A cuántos artículos activos les corresponde esta regla (la suya)">Uso</th><th>Para</th><th>Base</th><th>Multiplicador</th><th>Redondeo</th><th>Notas</th><th>Cambiada</th>${ed ? '<th></th>' : ''}</tr></thead>
     <tbody>${(d.reglas || []).map(r => `<tr${r.activa ? '' : ' class="apagada" title="Desactivada"'}>
@@ -3231,7 +3242,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=47"></script>
+<script src="manual.js?v=51"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
