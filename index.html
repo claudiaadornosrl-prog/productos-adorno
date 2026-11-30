@@ -723,6 +723,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
 /* (30-nov, JP) el título «Proveedor» se ve solo mientras no hay uno elegido */
 .pr-barra .pil.prov:not(:has(option[value=""]:checked)) small { display: none; }
 /* (30-nov, JP) redondeo sin título aparte: la lista arranca en «Redondeo» (= el de cada regla) y la píldora no cambia de ancho */
+/* (30-nov, JP: «estos dos me los armás en formato pastilla») el dólar y la bolsa de 📐 Reglas */
+.rg-pil { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 6px 0 13px; border: 1.5px solid #94a3b8; border-radius: 999px; background: #fff; font-size: 13px; color: var(--text); white-space: nowrap; text-decoration: none; }
+.rg-pil .ib { margin: 0; }
 .pr-barra .pil.pct input::placeholder { color: #94a3b8; font-weight: 400; }
 .pr-barra .pil.pr-campos { gap: 4px; padding-bottom: 0; } .pr-barra .pil.pr-campos .fchip { padding: 4px 10px; font-size: 12.5px; }
 .pr-barra .pil.pr-campos .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
@@ -3090,8 +3093,8 @@ async function pintarPanelReglas() {
   el.innerHTML = `<div class="card">
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h3 style="margin:0;flex:1"><span data-ayuda="Así se calcula el precio de venta sugerido: el costo (la compra menos los descuentos de contado) por el multiplicador; lo importado, el costo en dólares por el multiplicador de su tramo y por el dólar oficial BNA del día. Ya incluye el IVA y se redondea para arriba. Si a un artículo le corresponden varias reglas, vale la más específica: proveedor, después Nivel 3, Nivel 2 y Nivel 1; la general, para todo lo demás. A los que llevan bolsa (🛍, en la ficha) se les suma el importe de la bolsa antes de redondear. Una regla no cambia ningún precio sola: se aplica con «Armar la tabla». Están ordenadas por uso (a cuántos artículos activos les corresponde cada una); la de más arriba es la que arranca en «Armar la tabla».">📐 Reglas de precio</span></h3>
-      <span class="mini">${dolarTxt(d.dolar)}${ed ? ` <button class="ib" onclick="cargarDolarMano()" title="Si el dólar del día no llegó solo, cargalo a mano" aria-label="Cargar el dólar a mano"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
-      <span class="mini" data-ayuda="${esc(bolsaAyuda(d.bolsa))}">${bolsaTxt(d.bolsa)}${ed ? ` <button class="ib" onclick="cargarBolsa()" title="Cambiar el importe de la bolsa" aria-label="Cambiar el importe de la bolsa"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
+      <span class="rg-pil">${dolarTxt(d.dolar)}${ed ? ` <button class="ib" onclick="cargarDolarMano()" title="Si el dólar del día no llegó solo, cargalo a mano" aria-label="Cargar el dólar a mano"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
+      <span class="rg-pil" data-ayuda="${esc(bolsaAyuda(d.bolsa))}">${bolsaTxt(d.bolsa)}${ed ? ` <button class="ib" onclick="cargarBolsa()" title="Cambiar el importe de la bolsa" aria-label="Cambiar el importe de la bolsa"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
       ${ed ? '<button class="pill-pri" onclick="editarRegla(null)">➕ Nueva regla</button>' : ''}
     </div>
     <div id="rg-form"></div>
