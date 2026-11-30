@@ -572,6 +572,9 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .vr-tabla td.mal { background: #fee2e2; } .vr-tabla td.vr-est { padding: 0 8px; white-space: nowrap; min-width: 170px; }
 .vr-tabla input.vr-in[data-k="desc"] { min-width: 230px; } .vr-tabla input.vr-in[data-k="compra"], .vr-tabla input.vr-in[data-k="venta"] { text-align: right; min-width: 80px; }
 .vr-tabla input.vr-in[data-k="bolsa"] { min-width: 54px; text-align: center; }
+/* (30-nov, JP) Precios: marca de juego (🧩) y de pieza (🔹) con su % del reparto */
+.pr-jg { border: 1px solid #c4b5fd; background: #f5f3ff; color: #5b21b6; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; margin-left: 4px; }
+.pr-jg:hover { background: #ede9fe; }
 .thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
@@ -2601,6 +2604,7 @@ async function armarPct() {
     PR.filas = base.map(b => { const a = act[b.sku] || {};
       return prNuevaFila(b.sku, { desc: b.descripcion || a.desc, disc: !!b.discontinuado, act: a, sugDB: sug[b.sku] || null, bolsa: esBolsa(b.temporada),
         dto: b.descuento_pct != null ? Number(b.descuento_pct) : a.dto ?? null }); });
+    await prCargarJuegos();
     prRecalcular();
     prDescOculta();
     pintarTablaPrecios();
@@ -2634,6 +2638,123 @@ function prRecalcular() {
     if (PR.camposTabla.includes('costo') && !f.mano.costo) prCostoDeCompra(f);
     prVentaFila(f);
   }
+  prRepartirJuegos();
+}
+// (30-nov-2026, JP: «cuando tiene desglose … qué porcentaje del costo o del precio de compra le corresponde a cada pieza
+// dentro del juego»; eligió: se carga la compra del juego completo y se reparte por los %, los % se recuerdan y el reparto se
+// aplica siempre, también con una modificación en %) PR.juegos = juego → { miembros: [{ sku, cantidad, pct, principal }],
+// faltan: [sku que no están en la tabla], guardado, total (compra nueva del juego completo, si se cargó a mano) }.
+// Sin % guardados se usa la proporción de las compras de hoy. La pieza principal (el SKU del juego) se lleva el resto.
+PR.juegos = new Map();
+async function prCargarJuegos() {
+  PR.juegos = new Map(); PR.filas.forEach(f => { delete f.jg; });
+  if (!prVeCosto() || !PR.filas.length) return;
+  let data;
+  try { const r = await sb.rpc('productos_juegos_reparto', { p_skus: PR.filas.map(f => f.sku) }); if (r.error) throw r.error; data = r.data; }
+  catch (e) { console.warn('productos_juegos_reparto', e); return; }
+  const porSku = new Map(PR.filas.map(f => [String(f.sku).toUpperCase(), f]));
+  for (const j of data || []) {
+    const miembros = [{ sku: j.juego, cantidad: 1, pct: null, principal: true }].concat((j.piezas || []).map(z => ({ sku: z.sku, cantidad: Number(z.cantidad) || 1, pct: z.pct == null ? null : Number(z.pct) })));
+    const base = m => { const f = porSku.get(m.sku), v = f ? (f.act.compra > 0 ? f.act.compra : f.act.costo > 0 ? f.act.costo : 0) : 0; return v * m.cantidad; };
+    const guardado = miembros.slice(1).every(m => m.pct != null);
+    if (guardado) miembros[0].pct = Math.max(0, 100 - miembros.slice(1).reduce((a, m) => a + m.pct, 0));
+    else { const tot = miembros.reduce((a, m) => a + base(m), 0); miembros.forEach(m => { m.pct = tot > 0 ? base(m) / tot * 100 : null; }); }
+    PR.juegos.set(j.juego, { juego: j.juego, miembros, faltan: miembros.filter(m => !porSku.has(m.sku)).map(m => m.sku), guardado, total: null });
+    miembros.forEach(m => { const f = porSku.get(m.sku); if (f) f.jg = j.juego; });
+  }
+}
+// la compra de hoy del juego completo (la suma de sus piezas) y la nueva (la cargada a mano, o la de hoy con la modificación)
+function prJuegoTotales(g) {
+  const porSku = new Map(PR.filas.map(f => [String(f.sku).toUpperCase(), f]));
+  if (g.faltan.length || g.miembros.some(m => m.pct == null || !(porSku.get(m.sku)?.act.compra > 0))) return { porSku, hoy: null, nuevo: null };
+  const hoy = g.miembros.reduce((a, m) => a + porSku.get(m.sku).act.compra * m.cantidad, 0), fac = prFactor();
+  return { porSku, hoy, nuevo: g.total != null ? g.total : fac ? hoy * fac.k + fac.s : null };
+}
+function prRepartirJuegos() {
+  if (PR.modo !== 'pct' || !PR.camposTabla.includes('compra')) return;
+  for (const g of PR.juegos.values()) {
+    const { porSku, nuevo } = prJuegoTotales(g); if (nuevo == null || !(nuevo > 0)) continue;
+    for (const m of g.miembros) {
+      const f = porSku.get(m.sku); if (!f || f.aplicado || f.mano.compra) continue;
+      f.nuevo.compra = prRed(nuevo * m.pct / 100 / m.cantidad, 'compra'); delete f.pct.compra;
+      if (PR.camposTabla.includes('costo') && !f.mano.costo) prCostoDeCompra(f);
+      prVentaFila(f);
+    }
+  }
+}
+function prJgMarca(f) {
+  const g = f.jg ? PR.juegos.get(f.jg) : null; if (!g) return '';
+  const m = g.miembros.find(x => x.sku === String(f.sku).toUpperCase()), pct = m && m.pct != null ? m.pct.toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %' : '—';
+  return ` <button type="button" class="pr-jg" onclick="event.stopPropagation(); abrirReparto('${esc(g.juego)}')" title="${m && m.principal ? 'Es un juego' : 'Pieza del juego ' + esc(g.juego)}: le toca el ${pct} de la compra del juego completo. Tocá para ver o cambiar el reparto.">${m && m.principal ? '🧩' : '🔹'} ${pct}</button>`;
+}
+// ventana del reparto de un juego
+let RP = null;
+function abrirReparto(juego) {
+  const g = PR.juegos.get(juego); if (!g) return;
+  RP = { juego, pct: g.miembros.map(m => m.pct), total: g.total };
+  let ov = document.getElementById('ov-reparto');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'ov-reparto'; document.body.appendChild(ov); }
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:650;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto';
+  pintarReparto();
+}
+function cerrarReparto() { document.getElementById('ov-reparto')?.remove(); RP = null; }
+function pintarReparto() {
+  const ov = document.getElementById('ov-reparto'), g = RP && PR.juegos.get(RP.juego); if (!ov || !g) return;
+  const { porSku, hoy } = prJuegoTotales(g), fac = prFactor();
+  const nuevo = RP.total != null ? RP.total : hoy != null && fac ? hoy * fac.k + fac.s : null;
+  const suma = RP.pct.slice(1).reduce((a, x) => a + (Number(x) || 0), 0), princ = Math.round((100 - suma) * 100) / 100, mal = suma > 100.0001 || RP.pct.slice(1).some(x => x == null || isNaN(x) || x < 0);
+  const fmt = n => n == null || isNaN(n) ? '—' : plata2(n);
+  ov.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:760px;width:100%;box-shadow:0 20px 50px rgba(15,23,42,.35)">
+    <div class="fm-cab"><h3>🧩 Reparto del juego ${esc(g.juego)}</h3><button class="fm-x" onclick="cerrarReparto()" title="Cerrar sin cambiar" aria-label="Cerrar">✕</button></div>
+    <div class="fm-cuerpo"><div class="fm-sec">
+      <p class="fm-nota" style="margin:0 0 10px">Qué parte de la compra del juego completo le toca a cada pieza. La pieza principal (el código del juego) se lleva lo que sobra hasta 100 %.${g.guardado ? '' : ' Todavía no hay un reparto guardado: estos % salen de los precios de hoy.'}</p>
+      ${g.faltan.length ? `<div class="alerta" style="margin-bottom:10px">Estas piezas no están en esta tabla (otro proveedor, o discontinuadas): <b>${esc(g.faltan.join(', '))}</b>. Hasta que estén, el reparto no se aplica acá; los % se pueden guardar igual.</div>` : ''}
+      <div style="display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <span>Compra del juego completo, hoy: <b>${fmt(hoy)}</b></span>
+        <label class="jg-lab" style="margin:0;display:flex;align-items:center;gap:6px">nueva<input class="jg-in" id="rp-total" inputmode="decimal" style="width:150px;text-align:right" placeholder="${nuevo != null && RP.total == null ? esc(prEnInput(nuevo, 'compra')) : 'importe'}" value="${RP.total != null ? esc(prEnInput(RP.total, 'compra')) : ''}" oninput="prMiles(this); RP.total = numAR(this.value); if (Number.isNaN(RP.total)) RP.total = null; repartoCuenta()"></label>
+        <span class="mini">vacío = la de hoy con la modificación de arriba</span>
+      </div>
+      <table><thead><tr><th>Pieza</th><th class="num">Por juego</th><th class="num" style="width:110px">% del juego</th><th class="num">Compra hoy</th><th class="num">Compra nueva</th></tr></thead><tbody>
+      ${g.miembros.map((m, i) => { const f = porSku.get(m.sku);
+        return `<tr><td><b>${esc(m.sku)}</b>${m.principal ? ' <span class="chip" style="background:#ede9fe;color:#6d28d9">principal</span>' : ''}<div class="mini">${esc(f ? f.desc || '' : 'no está en esta tabla')}</div></td>
+          <td class="num">${_n(m.cantidad)}</td>
+          <td class="num">${m.principal ? `<b id="rp-princ">${princ.toLocaleString('es-AR', { maximumFractionDigits: 2 })} %</b>` : `<input class="jg-in" inputmode="decimal" style="width:90px;text-align:right" value="${RP.pct[i] == null ? '' : esc(String(Math.round(RP.pct[i] * 100) / 100).replace('.', ','))}" oninput="RP.pct[${i}] = numAR(this.value.replace('%', '')); repartoCuenta()">`}</td>
+          <td class="num">${fmt(f ? f.act.compra : null)}</td><td class="num" id="rp-n-${i}"></td></tr>`; }).join('')}
+      </tbody></table>
+      <div id="rp-aviso" style="margin-top:8px"></div>
+    </div></div>
+    <div class="fm-pie"><div class="al-acc" style="justify-content:flex-end"><button class="btn" onclick="cerrarReparto()">Cancelar</button><button class="act" id="rp-ok" onclick="guardarReparto()">💾 Guardar y aplicar</button></div></div></div>`;
+  repartoCuenta();
+}
+function repartoCuenta() {   // recalcula los números de la ventana sin volver a dibujarla (no pierde el cursor)
+  const g = RP && PR.juegos.get(RP.juego); if (!g) return;
+  const { hoy } = prJuegoTotales(g), fac = prFactor(), nuevo = RP.total != null ? RP.total : hoy != null && fac ? hoy * fac.k + fac.s : null;
+  const otras = RP.pct.slice(1), mal = otras.some(x => x == null || isNaN(x) || x < 0), suma = otras.reduce((a, x) => a + (Number(x) || 0), 0), princ = Math.round((100 - suma) * 100) / 100;
+  const pe = document.getElementById('rp-princ'); if (pe) { pe.textContent = princ.toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %'; pe.style.color = princ < 0 ? 'var(--red)' : ''; }
+  g.miembros.forEach((m, i) => { const el = document.getElementById('rp-n-' + i), pct = m.principal ? princ : Number(otras[i - 1]);
+    if (el) el.textContent = nuevo != null && !mal && princ >= 0 && !isNaN(pct) ? plata2(prRed(nuevo * pct / 100 / m.cantidad, 'compra')) : '—'; });
+  const av = document.getElementById('rp-aviso'), ok = document.getElementById('rp-ok'), malo = mal ? 'Poné el % de cada pieza (por ejemplo 35).' : princ < 0 ? `Las piezas suman ${suma.toLocaleString('es-AR', { maximumFractionDigits: 2 })} %: no pueden pasar de 100.` : '';
+  if (av) av.innerHTML = malo ? `<span class="chip red">${esc(malo)}</span>` : nuevo == null ? '<span class="mini">Sin modificación arriba y sin importe nuevo: se guarda el reparto, y la compra nueva se calcula cuando haya uno.</span>' : '';
+  if (ok) ok.disabled = !!malo;
+}
+async function guardarReparto() {
+  const g = RP && PR.juegos.get(RP.juego); if (!g) return;
+  const otras = RP.pct.slice(1).map(Number), suma = otras.reduce((a, x) => a + x, 0);
+  if (otras.some(x => isNaN(x) || x < 0) || suma > 100.0001) return;
+  const cambio = !g.guardado || g.miembros.slice(1).some((m, i) => Math.abs(m.pct - otras[i]) > 0.0001);
+  if (cambio) {   // los % se guardan en el juego (quedan para la próxima)
+    const reg = await registrarQuien('productos.precio', { accion: 'reparto del juego', juego: g.juego, piezas: g.miembros.slice(1).map((m, i) => m.sku + ' ' + otras[i] + ' %').join(' · ') });
+    if (!reg) return;
+    const { error } = await reg.db.rpc('productos_juego_reparto_guardar', { p_juego: g.juego, p_piezas: g.miembros.slice(1).map((m, i) => ({ sku: m.sku, pct: otras[i] })), p_registro: reg.id || null });
+    if (error) return avisoError(error);
+    g.guardado = true;
+  }
+  g.miembros.forEach((m, i) => { m.pct = i ? otras[i - 1] : Math.round((100 - suma) * 100) / 100; });
+  g.total = RP.total != null && RP.total > 0 ? RP.total : null;
+  // la compra de las piezas vuelve a salir del reparto (aunque se hubiera tocado a mano)
+  PR.filas.forEach(f => { if (f.jg === g.juego && !f.aplicado) { f.mano.compra = false; f.mano.costo = false; } });
+  cerrarReparto(); prRecalcular(); pintarTablaPrecios();
+  toast(`🧩 Reparto de ${g.juego} ${cambio ? 'guardado y ' : ''}aplicado`, 'success');
 }
 // la venta de un artículo: de su regla, o el % si va «sin regla» y está tildado «Venta»
 function prVentaFila(f) {
@@ -2819,7 +2940,7 @@ function prFila(f, i, cs, conRegla) {
   return `<tr id="pr-f-${i}"${cl ? ` class="${cl}"` : ''}${f.disc ? ' title="Discontinuado"' : ''}>
     <td class="pr-tilde"><input type="checkbox" aria-label="Aplicar a ${esc(f.sku)}" ${f.off ? '' : 'checked'} ${f.aplicado ? 'disabled' : ''} onclick="prTilde(${i}, this.checked)"></td>
     <td class="pr-foto clic" data-valor="${f.act.foto ? 'Con foto' : 'Sin foto'}" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha">${f.act.foto ? `<img class="thumb" loading="lazy" src="${esc(f.act.foto)}" alt="">` : '<div class="thumb vacia">🖼</div>'}</td>
-    <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="${f.desc ? esc(f.desc) + ' · ' : ''}Abrir la ficha"><b>${esc(f.sku)}</b></td><td class="rec">${esc(f.desc || '—')}</td>
+    <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="${f.desc ? esc(f.desc) + ' · ' : ''}Abrir la ficha"><b>${esc(f.sku)}</b>${prJgMarca(f)}</td><td class="rec">${esc(f.desc || '—')}</td>
     ${prBolsaCelda(f, i)}
     ${cs.map(c => prCeldas(f, i, c, bloq)).join('')}
     ${conRegla ? `<td class="pr-rcel" id="pr-r-${i}" data-valor="${esc(prReglaNombre(f))}">${prReglaCelda(f, i)}</td>` : ''}
@@ -3544,7 +3665,7 @@ async function crearVarios() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=57"></script>
+<script src="manual.js?v=58"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
