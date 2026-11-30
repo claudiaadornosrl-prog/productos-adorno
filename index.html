@@ -670,6 +670,9 @@ tr.dim { color: var(--muted); }
 .pr-form .pr-chk { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
 .pr-campos { display: flex; gap: 6px; align-items: center; padding-bottom: 4px; }
 .pr-tabla td { vertical-align: middle; }
+.pr-tabla td.pr-foto { padding-top: 3px; padding-bottom: 3px; width: 44px; }
+.pr-tabla td.pr-dif { color: var(--muted); font-size: 12px; } .pr-tabla td.pr-dif.raro { color: var(--red); font-weight: 700; }
+.pr-tabla .thumb { width: 36px; height: 36px; border-radius: 8px; } .pr-tabla .thumb.vacia { font-size: 15px; }
 .pr-tabla .pr-in { width: 100px; text-align: right; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
 .pr-tabla .pr-in.cambia { border-color: var(--primary); background: var(--primary-bg); font-weight: 600; }
 .pr-tabla .pr-in.mal { border-color: var(--red); background: var(--red-bg); }
@@ -1364,7 +1367,7 @@ function tablaProductos(lista) {
           ${p.material ? `<b>Material</b><span>${esc(p.material)}</span>` : ''}
           ${p.origen ? `<b>Origen</b><span>${esc(p.origen)}</span>` : ''}
           ${p.linea ? `<b>Línea</b><span>${esc(p.linea)}</span>` : ''}
-          ${p.temporada ? `<b>Temporada</b><span>${esc(p.temporada)}</span>` : ''}
+          ${esBolsa(p.temporada) ? '<b>Bolsa</b><span>🛍 lleva bolsa</span>' : p.temporada ? `<b>Temporada</b><span>${esc(TEMPORADAS[String(p.temporada).trim()] || p.temporada)}</span>` : ''}
         </div>
         <div class="pie">
           <div class="stocks"><span>${stk(p.stock_alcorta)}<small>Alcorta</small></span><span>${stk(p.stock_unicenter)}<small>Unicenter</small></span><span>${stk(p.stock_oficina)}<small>Oficina</small></span></div>
@@ -1516,7 +1519,7 @@ function pintarFicha() {
         ${f.catalogo ? `<div class="fc-chips">
           ${chip('Rubro', nivel || '<span style="color:var(--amber)">🏷 sin categoría</span>')}
           ${chip('Origen', esc(c.origen || '—'))}${chip('Material', esc(c.material || '—'))}${chip('Unidad', esc(c.unidad_medida || '—'))}
-          ${chip('Temporada', esc(c.temporada || '—'))}${chip('Desc. proveedor', c.descuento_pct != null ? _n(c.descuento_pct) + ' %' : '—')}
+          ${chip('Bolsa', esBolsa(c.temporada) ? '🛍 lleva bolsa' : 'no')}${c.temporada && !esBolsa(c.temporada) ? chip('Temporada', esc(TEMPORADAS[String(c.temporada).trim()] || c.temporada)) : ''}${chip('Desc. proveedor', c.descuento_pct != null ? _n(c.descuento_pct) + ' %' : '—')}
           ${chip('Alta', fechaCorta(c.fecha_alta) || '—')}${chip('Modificado', fechaCorta(c.fecha_modif) || '—')}
         </div>` : `<p class="mini">${maestro ? 'Todavía no tiene ficha: tocá ✏️ Editar para completarla.' : 'Todavía no está en el catálogo sincronizado (corre con sync_mercaderia.py).'}</p>`}
       </section>
@@ -1730,7 +1733,7 @@ async function abrirAlta(id, prefill, opc) {
       <label><span class="req">Proveedor</span><select id="al-prov" onchange="provCambio()"><option value="">— elegir —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}" data-desc="${p.descuento ?? ''}" ${p.codigo === d.proveedor_codigo ? 'selected' : ''}>${esc(p.nombre || p.codigo)} (${esc(p.codigo)})</option>`).join('')}</select><span class="ayuda">código ARTFAB del Dragonfish</span></label>
       <label>Descuento %<input id="al-dto" type="number" min="0" max="100" step="0.5" value="${esc(d.descuento_pct ?? '')}"><span class="ayuda">el pactado con el proveedor</span></label>
       <label>Unidad<input id="al-um" list="dl-um" maxlength="3" value="${esc(d.unidad_medida || 'UN')}"><datalist id="dl-um">${v.unidades.map(u => `<option value="${esc(u)}">`).join('')}</datalist></label>
-      <label>Temporada<input id="al-temp" maxlength="5" value="${esc(d.temporada || 'BOLSA')}"><span class="ayuda">BOLSA = recargo por bolsa</span></label>
+      <label title="Si se entrega con bolsa, al precio de venta que calcula la regla se le suma el importe de la bolsa (📐 Reglas)">Bolsa<span style="display:flex;align-items:center;gap:8px;font-weight:400;min-height:36px"><input type="checkbox" id="al-bolsa" style="width:auto" ${esBolsa(d.temporada) ? 'checked' : ''} onchange="pedirSugeridoAlta()"> 🛍 Lleva bolsa</span><input type="hidden" id="al-temp" value="${esc(esBolsa(d.temporada) ? '' : (d.temporada || ''))}"><span class="ayuda">suma la bolsa al precio por regla</span></label>
       <label class="media"${mae ? ' style="display:none"' : ''}>Imagen<input id="al-img" class="libre" maxlength="180" placeholder="C:\\FOTOS_PRODUCTOS\\<SKU>.JPG (se completa solo)" value="${esc(d.imagen || '')}"><span class="ayuda">ruta unificada; vacío = C:\\FOTOS_PRODUCTOS\\SKU.JPG</span></label>
 
       <div class="al-sec">Tipificación · lo que tapa la gotera</div>
@@ -1832,7 +1835,8 @@ function chequearSku(v) {
 function precargarDeCatalogo() {
   const c = ALTA.ultimo; if (!c) return;
   const set = (id, v) => { const e = document.getElementById(id); if (e && !e.value) e.value = v || ''; };
-  set('al-desc', c.descripcion); set('al-adic', c.descripcion_adicional); set('al-um', c.unidad_medida); set('al-temp', c.temporada);
+  set('al-desc', c.descripcion); set('al-adic', c.descripcion_adicional); set('al-um', c.unidad_medida);
+  const bo = document.getElementById('al-bolsa'); if (bo) { bo.checked = esBolsa(c.temporada); document.getElementById('al-temp').value = esBolsa(c.temporada) ? '' : (c.temporada || ''); }
   set('al-dto', c.descuento_pct); set('al-origen', c.origen); set('al-mat', c.material);
   if (c.proveedor_codigo) document.getElementById('al-prov').value = String(c.proveedor_codigo).trim();
   if (c.grupo) { document.getElementById('al-grupo').value = c.grupo.trim(); grupoCambio((c.categoria || '').trim(), (c.clasificacion || '').trim()); }
@@ -1847,7 +1851,9 @@ async function guardarAlta(otro) {
   const g = id => (document.getElementById(id)?.value ?? '').trim();
   const catSel = g('al-cat');
   const p = { id: ALTA.edit, sku: g('al-sku'), descripcion: g('al-desc'), descripcion_adicional: g('al-adic'), proveedor_codigo: g('al-prov'),
-    unidad_medida: g('al-um'), temporada: g('al-temp'), descuento_pct: g('al-dto'), imagen: g('al-img'), grupo: g('al-grupo'),
+    // (29-nov) la casilla «Lleva bolsa» es la Temporada BOLSA; destildada queda vacía (o con la estación que tenía, 1 a 4)
+    unidad_medida: g('al-um'), temporada: document.getElementById('al-bolsa')?.checked ? 'BOLSA' : g('al-temp'), sin_bolsa: !document.getElementById('al-bolsa')?.checked,
+    descuento_pct: g('al-dto'), imagen: g('al-img'), grupo: g('al-grupo'),
     categoria: catSel === '__nueva__' ? g('al-cat-nueva') : catSel, clasificacion: g('al-cla'), origen: g('al-origen'), material: g('al-mat'),
     notas: g('al-notas'), permitir_nuevo: document.getElementById('al-nuevo').checked };
   const falta = [['sku', 'el código'], ['descripcion', 'la descripción'], ['proveedor_codigo', 'el proveedor'], ['grupo', 'el Nivel 1'], ['categoria', 'el Nivel 2'], ['origen', 'el origen'], ['material', 'el material']].filter(([k]) => !p[k]);
@@ -2010,7 +2016,7 @@ async function subirFoto(archivo) {
 
 // Lo que se carga aparte en la ficha: los pedidos de corrección de ese artículo y el historial de cambios
 const CAMPO_TXT = { alta: 'Alta', descripcion: 'Descripción', descripcion_adicional: 'Descripción adicional', proveedor: 'Proveedor', grupo: 'Nivel 1',
-  categoria: 'Nivel 2', clasificacion: 'Nivel 3', origen: 'Origen', material: 'Material', unidad_medida: 'Unidad', temporada: 'Temporada',
+  categoria: 'Nivel 2', clasificacion: 'Nivel 3', origen: 'Origen', material: 'Material', unidad_medida: 'Unidad', temporada: 'Bolsa / temporada',
   descuento_pct: 'Descuento %', linea: 'Línea', precio_venta: 'Precio de venta', costo: 'Costo', compra: 'Compra', costo_usd: 'Costo en dólares', discontinuado: 'Baja', foto: 'Foto' };
 const fechaHora = d => d ? new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
 function valorCambio(campo, v) {
@@ -2307,13 +2313,18 @@ async function preciosActuales(skus) {
     const parte = u.slice(i, i + 150);
     const [a, c, l] = await Promise.all([
       sb.from('stock_articulos').select('sku, descripcion, proveedor, precio, discontinuado').in('sku', parte),
-      sb.from('productos_catalogo').select('sku, descripcion, proveedor_nombre, discontinuado, descuento_pct').in('sku', parte),
+      sb.from('productos_catalogo').select('sku, descripcion, proveedor_nombre, discontinuado, descuento_pct, temporada').in('sku', parte),
       prVeCosto() ? sb.from('stock_precios_listas').select('sku, lista, precio').in('sku', parte).in('lista', ['COSTO', 'COMPRA', 'COSTO_USD']) : Promise.resolve({ data: [] }),
     ]);
     const err = a.error || c.error || l.error; if (err) throw err;
     for (const r of a.data || []) { const o = fila(r.sku); if (r.precio != null) o.venta = Math.max(o.venta ?? -Infinity, Number(r.precio)); o.desc = o.desc || r.descripcion; o.prov = o.prov || r.proveedor; o.disc = o.disc || !!r.discontinuado; }
-    for (const r of c.data || []) { const o = fila(r.sku); o.desc = r.descripcion || o.desc; o.prov = r.proveedor_nombre || o.prov; if (r.discontinuado != null) o.disc = !!r.discontinuado; if (r.descuento_pct != null) o.dto = Number(r.descuento_pct); }
+    for (const r of c.data || []) { const o = fila(r.sku); o.desc = r.descripcion || o.desc; o.prov = r.proveedor_nombre || o.prov; if (r.discontinuado != null) o.disc = !!r.discontinuado; if (r.descuento_pct != null) o.dto = Number(r.descuento_pct); o.bolsa = esBolsa(r.temporada); }
     for (const r of l.data || []) { const o = fila(r.sku); o[r.lista === 'COSTO' ? 'costo' : r.lista === 'COMPRA' ? 'compra' : 'costo_usd'] = Number(r.precio); }
+    // (29-nov-2026, JP: «que la tabla de productos tenga imágenes también») la foto, la misma de la ficha y de la lista
+    // (stock_imagenes). Solo a los que ya existen: una foto sola no hace que exista el código. Si falla, sigue sin fotos.
+    const { data: im, error: eIm } = await sb.from('stock_imagenes').select('sku, url').in('sku', parte);
+    if (eIm) console.warn('fotos', eIm);
+    for (const r of im || []) if (out[r.sku] && r.url) out[r.sku].foto = r.url;
   }
   return out;
 }
@@ -2329,7 +2340,7 @@ async function armarPct() {
   try {
     const base = [];
     for (let desde = 0; desde < 10000; desde += 1000) {
-      let q = sb.from('productos_catalogo').select('sku, descripcion, proveedor_nombre, discontinuado, descuento_pct').order('sku').range(desde, desde + 999).eq('proveedor_codigo', prov);
+      let q = sb.from('productos_catalogo').select('sku, descripcion, proveedor_nombre, discontinuado, descuento_pct, temporada').order('sku').range(desde, desde + 999).eq('proveedor_codigo', prov);
       if (!disc) q = q.or('discontinuado.is.null,discontinuado.eq.false');
       const { data, error } = await q; if (error) throw error;
       base.push(...(data || [])); if (!data || data.length < 1000) break;
@@ -2339,7 +2350,7 @@ async function armarPct() {
     PR.prov = { codigo: prov, nombre: (sel.selectedOptions[0]?.textContent || prov).replace(/\s*\([^)]*\)\s*$/, '') };
     PR.disc = disc; PR.firmaExcel = null;
     PR.filas = base.map(b => { const a = act[b.sku] || {};
-      return prNuevaFila(b.sku, { desc: b.descripcion || a.desc, disc: !!b.discontinuado, act: a, sugDB: sug[b.sku] || null,
+      return prNuevaFila(b.sku, { desc: b.descripcion || a.desc, disc: !!b.discontinuado, act: a, sugDB: sug[b.sku] || null, bolsa: esBolsa(b.temporada),
         dto: b.descuento_pct != null ? Number(b.descuento_pct) : a.dto ?? null }); });
     prRecalcular();
     pintarTablaPrecios();
@@ -2405,16 +2416,22 @@ function prSugerir(f, clave) {
     if (!(Number(dolar?.venta) > 0)) return Object.assign(s, { valor_base: base, mult, motivo: 'falta el dólar del día' });
     bruto *= Number(dolar.venta);
   }
+  // (29-nov, JP) a los que llevan bolsa se les suma el importe de la bolsa (📐 Reglas), antes de redondear
+  const bolsa = f.bolsa ? Number(RG.datos?.bolsa?.importe) || 0 : 0;
+  if (bolsa > 0) bruto += bolsa;
   bruto = Math.round(bruto * 100) / 100;
   const u = PR.redondeo || Number(r.redondeo) || 1;
-  return Object.assign(s, { valor_base: base, mult, dolar, bruto, redondeo: u, abajo: !!PR.redAbajo, sugerido: prRedondear(bruto, u) });
+  return Object.assign(s, { valor_base: base, mult, dolar, bolsa: bolsa > 0 ? bolsa : null, bruto, redondeo: u, abajo: !!PR.redAbajo, sugerido: prRedondear(bruto, u) });
 }
+const esBolsa = t => String(t || '').trim().toUpperCase() === 'BOLSA';
+const TEMPORADAS = { '1': 'Verano', '2': 'Otoño', '3': 'Invierno', '4': 'Primavera' };   // las otras temporadas del Dragonfish
+const bolsaCuenta = sg => sg && Number(sg.bolsa) > 0 ? ` + bolsa ${plata(sg.bolsa)}` : '';
 function prCuentaTexto(sg) {
   if (!sg) return '';
   if (!sg.sugerido) return `${sg.regla ? sg.regla + ': ' : ''}${sg.motivo || 'sin sugerido'}`;
   const m = '× ' + Number(sg.mult).toLocaleString('es-AR', { maximumFractionDigits: 4 });
   const cuenta = sg.base === 'costo_usd' ? `${usd(sg.valor_base)} ${m} × ${plata2(sg.dolar?.venta)}` : `costo ${plata2(sg.valor_base)} ${m}`;
-  return `${sg.regla}: ${cuenta} = ${plata2(sg.bruto)} → ${sg.abajo ? 'para abajo' : 'para arriba'} a ${redTxt(sg.redondeo)}: ${plata(sg.sugerido)}`;
+  return `${sg.regla}: ${cuenta}${bolsaCuenta(sg)} = ${plata2(sg.bruto)} → ${sg.abajo ? 'para abajo' : 'para arriba'} a ${redTxt(sg.redondeo)}: ${plata(sg.sugerido)}`;
 }
 // (27-nov, JP: «una columna oculta en donde, si la muestro, se vea la regla aplicada a cada artículo e incluso se pueda
 // cambiar desde ahí») la regla de cada artículo en una lista para cambiarla, «cambiada» si no es la de arriba, y la cuenta
@@ -2481,7 +2498,7 @@ async function armarPegado() {
     // (27-nov) si se pegó la compra y no el costo, el costo se calcula: compra − descuento del proveedor
     const derivar = prVeCosto() && campos.includes('compra') && !campos.includes('costo');
     PR.camposTabla = PR_ORDEN.filter(c => campos.includes(c) || (derivar && c === 'costo')); PR.prov = null; PR.firmaExcel = null;
-    PR.filas = r.filas.map(x => { const a = act[x.sku], f = prNuevaFila(x.sku, { desc: a?.desc, disc: !!a?.disc, act: a || {}, repetido: x.repetido, dto: a?.dto ?? null,
+    PR.filas = r.filas.map(x => { const a = act[x.sku], f = prNuevaFila(x.sku, { desc: a?.desc, disc: !!a?.disc, act: a || {}, repetido: x.repetido, dto: a?.dto ?? null, bolsa: !!a?.bolsa,
         error: !a ? 'no existe ese código' : x.malo ? 'precio que no se entiende' : null });
       for (const c of campos) f.nuevo[c] = x.vals[c] === undefined ? null : x.vals[c] == null || isNaN(x.vals[c]) ? NaN : prRed(x.vals[c], c);
       if (derivar) { f.costoDerivado = true; if (!Number.isNaN(f.nuevo.compra)) prCostoDeCompra(f); }
@@ -2527,7 +2544,9 @@ function prCeldas(f, i, c, bloq) {
   const nuevo = `<td class="num"><input class="pr-in pr-nu${mal ? ' mal' : prCambios(f).includes(c) ? ' cambia' : ''}${c === 'venta' && f.sug ? ' regla' : ''}${c === 'costo' && prCostoCalculado(f) && !f.mano.costo ? ' calc' : ''}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${mal ? esc(f.texto?.[c] ?? '') : prEnInput(nu, c)}" title="${esc(prTitNuevo(f, c))}" onchange="precioEditado(this)" ${bloq ? 'disabled' : ''}></td>`;
   if (c === 'costo' && prCostoConDto()) {
     const tieneDto = f.dto != null || (f.act.compra > 0 && f.act.costo > 0);
-    return `<td class="num mini" title="Descuento del proveedor (de la ficha): el costo es la compra menos este descuento">${tieneDto ? prDto(f).toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %' : '—'}</td>${hoy}${nuevo}`;
+    // (29-nov, JP: «obvié las dif, pero ponelas») la diferencia del costo se ve, pero no se cambia: sale de la compra
+    return `<td class="num mini" title="Descuento del proveedor (de la ficha): el costo es la compra menos este descuento">${tieneDto ? prDto(f).toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %' : '—'}</td>${hoy}${nuevo}
+    <td class="num pr-dif${prRaro(f, c) ? ' raro' : ''}" data-c="${c}" title="Sale sola de la compra nueva menos el descuento">${prPctTxt(f, c)}</td>`;
   }
   return `${hoy}${nuevo}
     <td class="num"><input class="pr-in pr-pct${prRaro(f, c) ? ' raro' : ''}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${prPctTxt(f, c)}" title="${esc(prPctTit(f, c))}" onchange="pctEditado(this)" ${bloq || !(f.act[c] > 0) ? 'disabled' : ''}></td>`;
@@ -2537,9 +2556,10 @@ function prFila(f, i, cs, conRegla) {
   const cl = [f.disc ? 'dim' : '', f.off ? 'pr-off' : ''].filter(Boolean).join(' ');
   return `<tr id="pr-f-${i}"${cl ? ` class="${cl}"` : ''}${f.disc ? ' title="Discontinuado"' : ''}>
     <td class="pr-tilde"><input type="checkbox" aria-label="Aplicar a ${esc(f.sku)}" ${f.off ? '' : 'checked'} ${f.aplicado ? 'disabled' : ''} onclick="prTilde(${i}, this.checked)"></td>
+    <td class="pr-foto clic" data-valor="${f.act.foto ? 'Con foto' : 'Sin foto'}" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha">${f.act.foto ? `<img class="thumb" loading="lazy" src="${esc(f.act.foto)}" alt="">` : '<div class="thumb vacia">🖼</div>'}</td>
     <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha"><b>${esc(f.sku)}</b></td><td class="rec">${esc(f.desc || '—')}</td>
-    ${conRegla ? `<td class="pr-rcel" id="pr-r-${i}" data-valor="${esc(prReglaNombre(f))}">${prReglaCelda(f, i)}</td>` : ''}
     ${cs.map(c => prCeldas(f, i, c, bloq)).join('')}
+    ${conRegla ? `<td class="pr-rcel" id="pr-r-${i}" data-valor="${esc(prReglaNombre(f))}">${prReglaCelda(f, i)}</td>` : ''}
     <td id="pr-e-${i}">${prEstado(f)}</td></tr>`;
 }
 // (27-nov, JP: «que esté en una columna que empiece oculta y si la quiero ver, la pueda desocultar») la columna «Regla»
@@ -2559,10 +2579,11 @@ function pintarTablaPrecios() {
   el.innerHTML = `<div class="card pr-pie" id="pr-resumen"></div>
     <div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
-      <th>Código</th><th>Descripción</th>${conRegla ? '<th title="La regla de cada artículo (se puede cambiar) y la cuenta del precio de venta">Regla</th>' : ''}
+      <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
       ${cs.map(c => c === 'costo' && prCostoConDto()
-        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th>`
-        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %: cambiala para darle otro % a ese artículo">Dif. %</th>`).join('')}<th>Estado</th></tr></thead>
+        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num" title="Diferencia del costo en %: sale sola de la compra nueva menos el descuento (no se cambia acá)">Dif. %</th>`
+        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %: cambiala para darle otro % a ese artículo">Dif. %</th>`).join('')}
+      ${conRegla ? '<th title="La regla de cada artículo (se puede cambiar) y la cuenta del precio de venta">Regla</th>' : ''}<th title="Qué va a pasar con cada artículo: cambia, sin cambio, no se aplica, 🔒 Dragonfish o un error; después de grabar, ✅ grabado o ⏳ la hora en que rige la venta">Estado</th></tr></thead>
     <tbody>${PR.filas.map((f, i) => prFila(f, i, cs, conRegla)).join('')}</tbody></table></div>`;
   prTildeTodos();
   resumenPrecios();
@@ -2579,6 +2600,7 @@ function prActualizarFila(i) {
       nu.title = prTitNuevo(f, c);
     }
     if (p) { p.value = prPctTxt(f, c); p.title = prPctTit(f, c); p.classList.toggle('raro', prRaro(f, c)); }
+    const d = tr.querySelector(`td.pr-dif[data-c="${c}"]`); if (d) { d.textContent = prPctTxt(f, c); d.classList.toggle('raro', prRaro(f, c)); }
   }
   const r = document.getElementById('pr-r-' + i); if (r) { r.innerHTML = prReglaCelda(f, i); r.dataset.valor = prReglaNombre(f); }
   document.getElementById('pr-e-' + i).innerHTML = prEstado(f);
@@ -2889,12 +2911,14 @@ async function pintarPanelReglas() {
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <h3 style="margin:0;flex:1">📐 Reglas de precio</h3>
       <span class="mini">${dolarTxt(d.dolar)}${ed ? ` <button class="ib" onclick="cargarDolarMano()" title="Si el dólar del día no llegó solo, cargalo a mano" aria-label="Cargar el dólar a mano"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
+      <span class="mini" data-ayuda="${esc(bolsaAyuda(d.bolsa))}">${bolsaTxt(d.bolsa)}${ed ? ` <button class="ib" onclick="cargarBolsa()" title="Cambiar el importe de la bolsa" aria-label="Cambiar el importe de la bolsa"><svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}</span>
       ${ed ? '<button class="pill-pri" onclick="editarRegla(null)">➕ Nueva regla</button>' : ''}
     </div>
     <p class="mini" style="margin:6px 0 0">Así se calcula el precio de venta sugerido: el costo (la compra menos los descuentos de contado) por el
       multiplicador; lo importado, el costo en dólares por el multiplicador de su tramo y por el dólar oficial BNA del día. Ya incluye el IVA y se
       redondea para arriba. Si a un artículo le corresponden varias reglas, vale la más específica: proveedor, después Nivel 3, Nivel 2 y Nivel 1;
-      la general, para todo lo demás. Una regla no cambia ningún precio sola: se aplica con «Armar la tabla».</p>
+      la general, para todo lo demás. A los que llevan bolsa (🛍, en la ficha) se les suma el importe de la bolsa antes de redondear. Una regla
+      no cambia ningún precio sola: se aplica con «Armar la tabla».</p>
     <div id="rg-form"></div>
     <div style="overflow-x:auto;margin-top:8px"><table class="compacta rg-tabla"><thead><tr><th>Regla</th><th>Para</th><th>Base</th><th>Multiplicador</th><th>Redondeo</th><th>Notas</th><th>Cambiada</th>${ed ? '<th></th>' : ''}</tr></thead>
     <tbody>${(d.reglas || []).map(r => `<tr${r.activa ? '' : ' class="apagada" title="Desactivada"'}>
@@ -2979,6 +3003,29 @@ async function borrarRegla(id) {
   if (error) return avisoError(error);
   toast('🗑 Regla borrada'); pintarPanelReglas();
 }
+// (29-nov-2026, JP: «parámetro bolsa […] se les suma una X cantidad al importe de ventas, para compensar el gasto extra que
+// tiene en bolsas») un solo importe para todos los que tienen Temporada = BOLSA; se suma antes de redondear. Arranca en $ 0.
+function bolsaTxt(b) {
+  const imp = Number(b?.importe) || 0;
+  return imp > 0 ? `🛍 Bolsa: <b>+ ${plata(imp)}</b> en ${Number(b.articulos || 0).toLocaleString('es-AR')} artículos` : '🛍 Bolsa: sin recargo ($ 0)';
+}
+function bolsaAyuda(b) {
+  const h = (b?.historia || [])[0];
+  return 'Se suma al precio de venta que calcula la regla, antes de redondear, en los artículos que llevan bolsa (Temporada BOLSA: '
+    + `${Number(b?.articulos || 0).toLocaleString('es-AR')} activos). No cambia ningún precio sola: se aplica al armar la tabla.`
+    + (h ? ` Último cambio: ${plata(h.importe)} · ${nombreLindo(h.creado_por) || '—'} · ${fechaHora(h.creado_at)}.` : '');
+}
+async function cargarBolsa() {
+  const b = RG.datos?.bolsa;
+  const s = prompt(`Importe de la bolsa: cuánto se le suma al precio de venta (antes de redondear) a los ${Number(b?.articulos || 0).toLocaleString('es-AR')} artículos que llevan bolsa.\n\n0 = sin recargo.`, prEnInput(Number(b?.importe) || 0, 'venta'));
+  if (s === null) return;
+  const v = numAR(s); if (v == null || isNaN(v) || v < 0 || v > 100000) return toast('Poné un importe de $ 0 a $ 100.000.', 'error');
+  const reg = await registrarQuien('productos.precio', { accion: 'importe de la bolsa', importe: v });
+  if (!reg) return;
+  const { data, error } = await reg.db.rpc('productos_bolsa_guardar', { p_importe: v, p_registro: reg.id || null });
+  if (error) return avisoError(error);
+  toast(data?.cambio === false ? 'Ese ya era el importe de la bolsa' : `🛍 Bolsa: ${plata(v)}`, 'success'); pintarPanelReglas();
+}
 async function cargarDolarMano() {
   const d = RG.datos?.dolar;
   const s = prompt(`Dólar oficial BNA (venta) de hoy.\n\nLa base lo trae solo de lunes a viernes: cargalo a mano solo si no llegó o hay que corregirlo.${d ? `\nÚltimo: ${plata2(d.venta)} (${fechaCorta(d.fecha)})` : ''}`, d ? prEnInput(d.venta, 'costo') : '');
@@ -2996,7 +3043,7 @@ function cuentaSugerido(sg) {
   if (!sg) return '';
   if (!sg.sugerido) return `<span class="chip amber">${esc(sg.motivo || 'sin sugerido')}</span>`;
   const m = '× ' + Number(sg.mult).toLocaleString('es-AR', { maximumFractionDigits: 4 });
-  return sg.base === 'costo_usd' ? `${usd(sg.valor_base)} ${m} × ${plata2(sg.dolar?.venta)}` : `${plata2(sg.valor_base)} ${m}`;
+  return (sg.base === 'costo_usd' ? `${usd(sg.valor_base)} ${m} × ${plata2(sg.dolar?.venta)}` : `${plata2(sg.valor_base)} ${m}`) + bolsaCuenta(sg);
 }
 function textoSugerido(sg, venta) {
   if (!sg) return '—';
@@ -3016,7 +3063,8 @@ function pedirSugeridoAlta() {
     if (!(costo > 0) && !(cusd > 0)) { ALTA.sug = null; el.innerHTML = '<span class="mini">Poné el costo (o el costo en dólares, si es importado) y te sugiero el precio de venta según las reglas.</span>'; return; }
     const catSel = g('al-cat');
     const { data, error } = await sb.rpc('productos_regla_sugerir', { p: { proveedor_codigo: g('al-prov'), grupo: g('al-grupo'),
-      categoria: catSel === '__nueva__' ? g('al-cat-nueva') : catSel, clasificacion: g('al-cla'), costo: costo > 0 ? costo : null, costo_usd: cusd > 0 ? cusd : null } });
+      categoria: catSel === '__nueva__' ? g('al-cat-nueva') : catSel, clasificacion: g('al-cla'), costo: costo > 0 ? costo : null, costo_usd: cusd > 0 ? cusd : null,
+      bolsa: !!document.getElementById('al-bolsa')?.checked } });
     if (error) { el.innerHTML = `<span class="mini">${esc(errTxt(error))}</span>`; return; }
     ALTA.sug = data; pintarSugeridoAlta();
   }, 400);
@@ -3031,7 +3079,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=7"></script>
-<script src="manual.js?v=40"></script>
+<script src="manual.js?v=42"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
