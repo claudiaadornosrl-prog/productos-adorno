@@ -722,6 +722,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
 .pr-barra .pil.pct input { width: 92px; padding: 0 4px; text-align: center; }
 /* (30-nov, JP) el título «Proveedor» se ve solo mientras no hay uno elegido */
 .pr-barra .pil.prov:not(:has(option[value=""]:checked)) small { display: none; }
+/* (30-nov, JP: «lo mismo que hiciste para proveedor») el título «Redondeo» se ve solo con «de la regla»; al elegir uno se va y la píldora se achica */
+.pr-barra .pil.red:not(:has(option[value="0"]:checked)) small { display: none; }
+.pr-barra .pil.red:not(:has(option[value="0"]:checked)) select { width: 104px; }
 .pr-barra .pil.pct input::placeholder { color: #94a3b8; font-weight: 400; }
 .pr-barra .pil.pr-campos { gap: 4px; padding-bottom: 0; } .pr-barra .pil.pr-campos .fchip { padding: 4px 10px; font-size: 12.5px; }
 .pr-barra .pil.pr-campos .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
