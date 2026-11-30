@@ -671,7 +671,7 @@ tr.dim { color: var(--muted); }
 .pr-campos { display: flex; gap: 6px; align-items: center; padding-bottom: 4px; }
 .pr-tabla td { vertical-align: middle; }
 .pr-tabla td.pr-foto { padding-top: 3px; padding-bottom: 3px; width: 44px; }
-.pr-tabla td.pr-dif { color: var(--muted); font-size: 12px; } .pr-tabla td.pr-dif.raro { color: var(--red); font-weight: 700; }
+.pr-tabla td.pr-dif { color: var(--muted); font-size: 11.5px; } .pr-tabla td.pr-dif.raro { font-weight: 800; }
 .pr-tabla .thumb { width: 36px; height: 36px; border-radius: 8px; } .pr-tabla .thumb.vacia { font-size: 15px; }
 .pr-tabla .pr-in { width: 100px; text-align: right; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
 .pr-tabla .pr-in.cambia { border-color: var(--primary); background: var(--primary-bg); font-weight: 600; }
@@ -682,9 +682,12 @@ tr.dim { color: var(--muted); }
 .pr-tabla th.pr-tilde, .pr-tabla td.pr-tilde { width: 28px; text-align: center; padding-left: 6px; padding-right: 2px; }
 .pr-tabla tr.pr-off td:not(.pr-tilde) { opacity: .45; }
 .pr-tabla tr.pr-off .pr-in { text-decoration: line-through; }
-.pr-tabla .pr-in.pr-pct { width: 74px; padding: 4px 8px; color: var(--muted); }
+.pr-tabla .pr-in.pr-pct { width: 68px; padding: 3px 6px; font-size: 11.5px; color: var(--muted); }
 .pr-tabla .pr-in.pr-pct:focus { color: var(--text); }
-.pr-tabla .pr-in.pr-pct.raro { color: var(--red); font-weight: 700; }
+.pr-tabla .pr-in.pr-pct.raro { font-weight: 800; background: var(--amber-bg); border-color: var(--amber); }
+/* (30-nov, JP: «el título solo muestre % … letra más chica, si es un aumento letras en rojo y si es una disminución en verde») */
+.pr-tabla .pr-in.pr-pct.sube, .pr-tabla td.pr-dif.sube, td.dif-sube { color: var(--red); }
+.pr-tabla .pr-in.pr-pct.baja, .pr-tabla td.pr-dif.baja, td.dif-baja { color: var(--green); }
 .pr-tabla .pr-in.regla { background-image: linear-gradient(90deg, rgba(14,116,144,.10), rgba(14,116,144,0) 40%); }
 .pr-rige { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .pr-rige input { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: white; color: var(--text); }
@@ -2576,6 +2579,10 @@ function prPctTxt(f, c) {
   if (!prValido(f.nuevo[c]) || !(f.act[c] > 0)) return '';
   return prPctFmt((f.nuevo[c] / f.act[c] - 1) * 100, 1);
 }
+// (30-nov, JP) la diferencia en rojo si sube y en verde si baja (con lo que se ve, redondeado a un decimal: «0 %» va sin color)
+const prSignoPct = p => { const r = Math.round(p * 10) / 10; return r > 0 ? 'sube' : r < 0 ? 'baja' : ''; };
+const prSigno = (f, c) => !prValido(f.nuevo[c]) || !(f.act[c] > 0) ? '' : prSignoPct((f.nuevo[c] / f.act[c] - 1) * 100);
+const prPctClases = (f, c) => [prRaro(f, c) ? 'raro' : '', prSigno(f, c)].filter(Boolean).map(x => ' ' + x).join('');
 function prPctTit(f, c) {
   if (!prValido(f.nuevo[c]) || !(f.act[c] > 0)) return f.act[c] > 0 ? 'Poné un % para darle precio nuevo a este artículo' : 'Sin precio de hoy: no se puede sacar un %';
   const ef = (f.nuevo[c] / f.act[c] - 1) * 100;
@@ -2609,10 +2616,10 @@ function prCeldas(f, i, c, bloq) {
     const tieneDto = f.dto != null || (f.act.compra > 0 && f.act.costo > 0);
     // (29-nov, JP: «obvié las dif, pero ponelas») la diferencia del costo se ve, pero no se cambia: sale de la compra
     return `<td class="num mini" title="Descuento del proveedor (de la ficha): el costo es la compra menos este descuento">${tieneDto ? prDto(f).toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' %' : '—'}</td>${hoy}${nuevo}
-    <td class="num pr-dif${prRaro(f, c) ? ' raro' : ''}" data-c="${c}" title="Sale sola de la compra nueva menos el descuento">${prPctTxt(f, c)}</td>`;
+    <td class="num pr-dif${prPctClases(f, c)}" data-c="${c}" title="Sale sola de la compra nueva menos el descuento">${prPctTxt(f, c)}</td>`;
   }
   return `${hoy}${nuevo}
-    <td class="num"><input class="pr-in pr-pct${prRaro(f, c) ? ' raro' : ''}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${prPctTxt(f, c)}" title="${esc(prPctTit(f, c))}" onchange="pctEditado(this)" ${bloq || !(f.act[c] > 0) ? 'disabled' : ''}></td>`;
+    <td class="num"><input class="pr-in pr-pct${prPctClases(f, c)}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${prPctTxt(f, c)}" title="${esc(prPctTit(f, c))}" onchange="pctEditado(this)" ${bloq || !(f.act[c] > 0) ? 'disabled' : ''}></td>`;
 }
 function prFila(f, i, cs, conRegla) {
   const bloq = f.error === 'no existe ese código' || f.aplicado;
@@ -2644,8 +2651,8 @@ function pintarTablaPrecios() {
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
       ${cs.map(c => c === 'costo' && prCostoConDto()
-        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num" title="Diferencia del costo en %: sale sola de la compra nueva menos el descuento (no se cambia acá)">Dif. %</th>`
-        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %: cambiala para darle otro % a ese artículo">Dif. %</th>`).join('')}
+        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num" title="Diferencia del costo en %, en rojo si sube y en verde si baja: sale sola de la compra nueva menos el descuento (no se cambia acá)">%</th>`
+        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %, en rojo si sube y en verde si baja: cambiala para darle otro % a ese artículo">%</th>`).join('')}
       ${conRegla ? '<th title="La regla de cada artículo (se puede cambiar) y la cuenta del precio de venta">Regla</th>' : ''}<th title="Qué va a pasar con cada artículo: cambia, sin cambio, no se aplica, 🔒 Dragonfish o un error; después de grabar, ✅ grabado o ⏳ la hora en que rige la venta">Estado</th></tr></thead>
     <tbody>${PR.filas.map((f, i) => prFila(f, i, cs, conRegla)).join('')}</tbody></table></div>`;
   prTildeTodos();
@@ -2662,8 +2669,10 @@ function prActualizarFila(i) {
       nu.classList.toggle('calc', c === 'costo' && prCostoCalculado(f) && !f.mano.costo);
       nu.title = prTitNuevo(f, c);
     }
-    if (p) { p.value = prPctTxt(f, c); p.title = prPctTit(f, c); p.classList.toggle('raro', prRaro(f, c)); }
-    const d = tr.querySelector(`td.pr-dif[data-c="${c}"]`); if (d) { d.textContent = prPctTxt(f, c); d.classList.toggle('raro', prRaro(f, c)); }
+    const sg = prSigno(f, c), raro = prRaro(f, c);
+    if (p) { p.value = prPctTxt(f, c); p.title = prPctTit(f, c); p.classList.toggle('raro', raro); p.classList.toggle('sube', sg === 'sube'); p.classList.toggle('baja', sg === 'baja'); }
+    const d = tr.querySelector(`td.pr-dif[data-c="${c}"]`);
+    if (d) { d.textContent = prPctTxt(f, c); d.classList.toggle('raro', raro); d.classList.toggle('sube', sg === 'sube'); d.classList.toggle('baja', sg === 'baja'); }
   }
   const r = document.getElementById('pr-r-' + i); if (r) { r.innerHTML = prReglaCelda(f, i); r.dataset.valor = prReglaNombre(f); }
   document.getElementById('pr-e-' + i).innerHTML = prEstado(f);
@@ -2851,11 +2860,12 @@ async function bitDetalle(id) {
   const its = data?.items || [], errs = data?.aumento?.errores || [];
   const cs = ['venta', 'costo', 'compra', 'costo_usd'].filter(c => its.some(x => x[c] != null));
   const dif = (a, b) => a > 0 && b != null ? `${b / a >= 1 ? '+' : ''}${((b / a - 1) * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %` : '';
+  const difCl = (a, b) => { const s = a > 0 && b != null ? prSignoPct((b / a - 1) * 100) : ''; return s ? ' dif-' + s : ''; };
   const det = document.createElement('tr'); det.id = 'bit-d-' + id; det.className = 'bit-det';
   det.innerHTML = `<td colspan="8"><div style="overflow-x:auto"><table class="compacta" data-tt="no"><thead><tr><th>Código</th><th>Descripción</th>
-      ${cs.map(c => `<th class="num">${PR_CORTO[c]} antes</th><th class="num">${PR_CORTO[c]} nuevo</th><th class="num">Dif.</th>`).join('')}</tr></thead>
+      ${cs.map(c => `<th class="num">${PR_CORTO[c]} antes</th><th class="num">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %: en rojo si subió, en verde si bajó">%</th>`).join('')}</tr></thead>
     <tbody>${its.map(x => `<tr><td class="clic" onclick="abrirFicha('${esc(x.sku)}')"><b>${esc(x.sku)}</b></td><td class="rec">${esc(x.descripcion || '—')}</td>
-      ${cs.map(c => `<td class="num">${x[c + '_antes'] != null ? prMuestra(x[c + '_antes'], c) : '—'}</td><td class="num">${x[c] != null ? '<b>' + prMuestra(x[c], c) + '</b>' : '—'}</td><td class="num mini">${dif(x[c + '_antes'], x[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      ${cs.map(c => `<td class="num">${x[c + '_antes'] != null ? prMuestra(x[c + '_antes'], c) : '—'}</td><td class="num">${x[c] != null ? '<b>' + prMuestra(x[c], c) + '</b>' : '—'}</td><td class="num mini${difCl(x[c + '_antes'], x[c])}">${dif(x[c + '_antes'], x[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     ${errs.length ? `<div class="mini" style="margin-top:6px;color:var(--red)">No se grabaron: ${errs.map(e => esc((e.sku ? e.sku + ': ' : '') + e.error)).join(' · ')}</div>` : ''}</td>`;
   tr.after(det);
 }
@@ -3145,7 +3155,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=44"></script>
+<script src="manual.js?v=45"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
