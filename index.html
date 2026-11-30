@@ -514,7 +514,8 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--primary-bg); }
 /* (13-oct, JP) filas alternadas en azul clarito · (19-nov) ahora en todas las tablas, con la pieza común de tablas tipo
    Excel (/_shared/adorno-tablas.js): renglones alternados y resalte bajo el mouse en el mismo azul */
 :root { --tt-cebra: rgba(37, 99, 235, .07); --tt-hover: rgba(37, 99, 235, .16); }
-.thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; background: var(--gray-light); display: block; }
+/* (30-nov, JP: «muchas de las fotos salen recortadas») la foto entra entera (contain, fondo blanco), cuadrada o rectangular */
+.thumb { width: 42px; height: 42px; object-fit: contain; border-radius: 6px; background: #fff; display: block; }
 /* (13-oct, JP) vistas de la lista de artículos */
 .fchips { display: flex; gap: 6px; flex-wrap: wrap; margin: -6px 0 12px; }
 .fchip { border: 1px solid var(--border); background: white; border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; color: var(--muted); font-family: inherit; }
@@ -549,7 +550,7 @@ table.compacta td .chip { padding: 1px 7px; font-size: 11px; }
 .tarjeta .pie { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 6px; }
 .tarjeta .precio { font-size: 17px; font-weight: 800; color: var(--primary-dark); }
 .tarjeta .stocks { display: flex; gap: 8px; font-size: 12px; } .tarjeta .stocks span { display: flex; flex-direction: column; align-items: center; } .tarjeta .stocks small { color: var(--muted); font-size: 10px; }
-.thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; }
+.thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
 .ib:hover { background: var(--gray-light); color: var(--text); } .ib .ico { width: 20px; height: 20px; }
@@ -569,7 +570,7 @@ table.compacta td .chip { padding: 1px 7px; font-size: 11px; }
 .al-acc .guardar.sec { background: var(--primary-bg); color: var(--primary); }
 td.acc { white-space: nowrap; text-align: right; }
 .f-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
-.f-head img { width: 140px; height: 140px; object-fit: cover; border-radius: 10px; background: var(--gray-light); }
+.f-head img { width: 140px; height: 140px; object-fit: contain; border-radius: 10px; background: #fff; }
 .f-head .sinfoto { width: 140px; height: 140px; border-radius: 10px; background: var(--gray-light); display: flex; align-items: center; justify-content: center; font-size: 40px; color: #cbd5e1; }
 .f-sec { border-top: 1px solid var(--border); padding: 12px 0 4px; }
 .f-sec h4 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
@@ -673,6 +674,12 @@ tr.dim { color: var(--muted); }
 .pr-tabla td.pr-foto { padding-top: 3px; padding-bottom: 3px; width: 44px; }
 .pr-tabla td.pr-dif { color: var(--muted); font-size: 11.5px; } .pr-tabla td.pr-dif.raro { font-weight: 800; }
 .pr-tabla .thumb { width: 36px; height: 36px; border-radius: 8px; } .pr-tabla .thumb.vacia { font-size: 15px; }
+/* (30-nov, JP: «otra columna pequeña … la casilla que muestra qué productos tienen la variable BOLSA activa») */
+.pr-tabla th.pr-bolsa, .pr-tabla td.pr-bolsa { text-align: center; padding-left: 4px; padding-right: 4px; }
+input.sw.sw-chico { width: 34px; height: 20px; vertical-align: middle; }
+input.sw.sw-chico::after { top: 3px; left: 3px; width: 14px; height: 14px; }
+input.sw.sw-chico:checked::after { left: 17px; }
+input.sw:disabled { opacity: .45; cursor: default; }
 .pr-tabla .pr-in { width: 100px; text-align: right; font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
 .pr-tabla .pr-in.cambia { border-color: var(--primary); background: var(--primary-bg); font-weight: 600; }
 .pr-tabla .pr-in.mal { border-color: var(--red); background: var(--red-bg); }
@@ -682,7 +689,10 @@ tr.dim { color: var(--muted); }
 .pr-tabla th.pr-tilde, .pr-tabla td.pr-tilde { width: 28px; text-align: center; padding-left: 6px; padding-right: 2px; }
 .pr-tabla tr.pr-off td:not(.pr-tilde) { opacity: .45; }
 .pr-tabla tr.pr-off .pr-in { text-decoration: line-through; }
-.pr-tabla .pr-in.pr-pct { width: 68px; padding: 3px 6px; font-size: 11.5px; color: var(--muted); }
+.pr-tabla .pr-in.pr-pct { width: 48px; padding: 2px 4px; font-size: 11px; text-align: center; color: var(--muted); }
+/* (30-nov, JP: «la columna de % es demasiado ancha para la info que maneja») casilla de 48 px y celdas con poco margen */
+.pr-tabla td.pr-pctc, .pr-tabla td.pr-dif { padding-left: 4px; padding-right: 4px; }
+.pr-tabla th.pr-pct-th { padding-left: 4px; }
 .pr-tabla .pr-in.pr-pct:focus { color: var(--text); }
 .pr-tabla .pr-in.pr-pct.raro { font-weight: 800; background: var(--amber-bg); border-color: var(--amber); }
 /* (30-nov, JP: «el título solo muestre % … letra más chica, si es un aumento letras en rojo y si es una disminución en verde») */
@@ -2083,7 +2093,7 @@ function valorCambio(campo, v) {
   if (campo === 'discontinuado') { const [b, ...m] = String(v).split(' · '); return (b === 'true' ? 'dado de baja' : 'activo') + (m.length ? ' · ' + esc(m.join(' · ')) : ''); }
   if (['precio_venta', 'costo', 'compra'].includes(campo)) return plata2(Number(v));
   if (campo === 'costo_usd') return usd(Number(v));
-  if (campo === 'foto') return /^https:\/\//.test(String(v)) ? `<a href="${esc(v)}" target="_blank" rel="noopener" title="Ver la foto"><img src="${esc(v)}" alt="" loading="lazy" style="width:44px;height:44px;object-fit:cover;border-radius:8px;vertical-align:middle"></a>` : esc(v);
+  if (campo === 'foto') return /^https:\/\//.test(String(v)) ? `<a href="${esc(v)}" target="_blank" rel="noopener" title="Ver la foto"><img src="${esc(v)}" alt="" loading="lazy" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;vertical-align:middle"></a>` : esc(v);
   return esc(v);
 }
 async function extrasFicha(sku) {
@@ -2378,7 +2388,7 @@ async function preciosActuales(skus) {
     ]);
     const err = a.error || c.error || l.error; if (err) throw err;
     for (const r of a.data || []) { const o = fila(r.sku); if (r.precio != null) o.venta = Math.max(o.venta ?? -Infinity, Number(r.precio)); o.desc = o.desc || r.descripcion; o.prov = o.prov || r.proveedor; o.disc = o.disc || !!r.discontinuado; }
-    for (const r of c.data || []) { const o = fila(r.sku); o.desc = r.descripcion || o.desc; o.prov = r.proveedor_nombre || o.prov; if (r.discontinuado != null) o.disc = !!r.discontinuado; if (r.descuento_pct != null) o.dto = Number(r.descuento_pct); o.bolsa = esBolsa(r.temporada); }
+    for (const r of c.data || []) { const o = fila(r.sku); o.desc = r.descripcion || o.desc; o.prov = r.proveedor_nombre || o.prov; if (r.discontinuado != null) o.disc = !!r.discontinuado; if (r.descuento_pct != null) o.dto = Number(r.descuento_pct); o.bolsa = esBolsa(r.temporada); o.ficha = true; }
     for (const r of l.data || []) { const o = fila(r.sku); o[r.lista === 'COSTO' ? 'costo' : r.lista === 'COMPRA' ? 'compra' : 'costo_usd'] = Number(r.precio); }
     // (29-nov-2026, JP: «que la tabla de productos tenga imágenes también») la foto, la misma de la ficha y de la lista
     // (stock_imagenes). Solo a los que ya existen: una foto sola no hace que exista el código. Si falla, sigue sin fotos.
@@ -2414,6 +2424,7 @@ async function armarPct() {
       return prNuevaFila(b.sku, { desc: b.descripcion || a.desc, disc: !!b.discontinuado, act: a, sugDB: sug[b.sku] || null, bolsa: esBolsa(b.temporada),
         dto: b.descuento_pct != null ? Number(b.descuento_pct) : a.dto ?? null }); });
     prRecalcular();
+    prDescOculta();
     pintarTablaPrecios();
   } catch (e) { el.innerHTML = `<div class="alerta">${esc(errTxt(e))}</div>`; }
 }
@@ -2568,6 +2579,7 @@ async function armarPegado() {
       for (const c of campos) f.nuevo[c] = x.vals[c] === undefined ? null : x.vals[c] == null || isNaN(x.vals[c]) ? NaN : prRed(x.vals[c], c);
       if (derivar) { f.costoDerivado = true; if (!Number.isNaN(f.nuevo.compra)) prCostoDeCompra(f); }
       return f; });
+    prDescOculta();
     pintarTablaPrecios();
   } catch (e) { el.innerHTML = `<div class="alerta">${esc(errTxt(e))}</div>`; }
 }
@@ -2575,9 +2587,10 @@ async function armarPegado() {
 // ── la tabla ──
 // la diferencia real contra el precio de hoy (con el redondeo); el globito dice el % que se aplicó si no coincide
 const prPctFmt = (p, dec) => Math.abs(p) < 0.005 ? '0 %' : `${p > 0 ? '+' : ''}${p.toLocaleString('es-AR', { maximumFractionDigits: dec })} %`;
-function prPctTxt(f, c) {
+function prPctTxt(f, c) {   // compacto para la columna «%»: «+8%», «-5,5%», «+173%» (desde 100 % sin decimales)
   if (!prValido(f.nuevo[c]) || !(f.act[c] > 0)) return '';
-  return prPctFmt((f.nuevo[c] / f.act[c] - 1) * 100, 1);
+  const p = (f.nuevo[c] / f.act[c] - 1) * 100;
+  return prPctFmt(p, Math.abs(p) >= 99.95 ? 0 : 1).replace(' %', '%');
 }
 // (30-nov, JP) la diferencia en rojo si sube y en verde si baja (con lo que se ve, redondeado a un decimal: «0 %» va sin color)
 const prSignoPct = p => { const r = Math.round(p * 10) / 10; return r > 0 ? 'sube' : r < 0 ? 'baja' : ''; };
@@ -2619,7 +2632,7 @@ function prCeldas(f, i, c, bloq) {
     <td class="num pr-dif${prPctClases(f, c)}" data-c="${c}" title="Sale sola de la compra nueva menos el descuento">${prPctTxt(f, c)}</td>`;
   }
   return `${hoy}${nuevo}
-    <td class="num"><input class="pr-in pr-pct${prPctClases(f, c)}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${prPctTxt(f, c)}" title="${esc(prPctTit(f, c))}" onchange="pctEditado(this)" ${bloq || !(f.act[c] > 0) ? 'disabled' : ''}></td>`;
+    <td class="num pr-pctc"><input class="pr-in pr-pct${prPctClases(f, c)}" data-i="${i}" data-c="${c}" inputmode="decimal" value="${prPctTxt(f, c)}" title="${esc(prPctTit(f, c))}" onchange="pctEditado(this)" ${bloq || !(f.act[c] > 0) ? 'disabled' : ''}></td>`;
 }
 function prFila(f, i, cs, conRegla) {
   const bloq = f.error === 'no existe ese código' || f.aplicado;
@@ -2627,7 +2640,8 @@ function prFila(f, i, cs, conRegla) {
   return `<tr id="pr-f-${i}"${cl ? ` class="${cl}"` : ''}${f.disc ? ' title="Discontinuado"' : ''}>
     <td class="pr-tilde"><input type="checkbox" aria-label="Aplicar a ${esc(f.sku)}" ${f.off ? '' : 'checked'} ${f.aplicado ? 'disabled' : ''} onclick="prTilde(${i}, this.checked)"></td>
     <td class="pr-foto clic" data-valor="${f.act.foto ? 'Con foto' : 'Sin foto'}" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha">${f.act.foto ? `<img class="thumb" loading="lazy" src="${esc(f.act.foto)}" alt="">` : '<div class="thumb vacia">🖼</div>'}</td>
-    <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha"><b>${esc(f.sku)}</b></td><td class="rec">${esc(f.desc || '—')}</td>
+    <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="${f.desc ? esc(f.desc) + ' · ' : ''}Abrir la ficha"><b>${esc(f.sku)}</b></td><td class="rec">${esc(f.desc || '—')}</td>
+    ${prBolsaCelda(f, i)}
     ${cs.map(c => prCeldas(f, i, c, bloq)).join('')}
     ${conRegla ? `<td class="pr-rcel" id="pr-r-${i}" data-valor="${esc(prReglaNombre(f))}">${prReglaCelda(f, i)}</td>` : ''}
     <td id="pr-e-${i}">${prEstado(f)}</td></tr>`;
@@ -2635,13 +2649,48 @@ function prFila(f, i, cs, conRegla) {
 // (27-nov, JP: «que esté en una columna que empiece oculta y si la quiero ver, la pueda desocultar») la columna «Regla»
 // arranca oculta la primera vez en cada computadora; después adorno-tablas recuerda si la mostró (mismo guardado que usa
 // para las columnas ocultas: adorno.tt.ocultas.<módulo>.<clave de la tabla>, id de la columna = su título en minúsculas).
+const PR_LS_OCULTAS = () => 'adorno.tt.ocultas.' + ((location.pathname.split('/').filter(Boolean)[0]) || 'raiz') + '.productos-precios';
+function prOcultarColumna(id) {
+  try {
+    const k = PR_LS_OCULTAS(), s = new Set(JSON.parse(localStorage.getItem(k) || '[]')); s.add(id);
+    localStorage.setItem(k, JSON.stringify([...s]));
+  } catch (_) {}
+}
 function prReglaOcultaLaPrimeraVez() {
   try {
     if (localStorage.getItem('productos.precios.regla_oculta')) return;
-    const k = 'adorno.tt.ocultas.' + ((location.pathname.split('/').filter(Boolean)[0]) || 'raiz') + '.productos-precios';
-    const s = new Set(JSON.parse(localStorage.getItem(k) || '[]')); s.add('regla');
-    localStorage.setItem(k, JSON.stringify([...s])); localStorage.setItem('productos.precios.regla_oculta', '1');
+    prOcultarColumna('regla'); localStorage.setItem('productos.precios.regla_oculta', '1');
   } catch (_) {}
+}
+// (30-nov, JP: «que la columna descripción siempre empiece como oculta») cada tabla nueva (armar o pegar) arranca sin la
+// descripción; se muestra desde el embudito → Columnas y queda a la vista mientras se trabaja esa tabla (los recálculos no la
+// vuelven a esconder). Pasando el mouse por el código se lee la descripción. id de adorno-tablas: 'descripcion' (sin acento).
+const prDescOculta = () => prOcultarColumna('descripcion');
+// (30-nov, JP: «otra columna pequeña … la casilla que muestra qué productos tienen la variable BOLSA activa y cuáles no, y si
+// desde este apartado marco un artículo y le activo la casilla de BOLSA, que también se modifique en su alta para la próxima»)
+// la llave graba en la ficha (productos_bolsa_marcar: productos_catalogo.temporada + productos_bolsa_marcas, que la
+// sincronización con el Dragonfish respeta hasta el corte) y la venta por regla de esa fila se recalcula con o sin la bolsa.
+function prBolsaCelda(f, i) {
+  const puede = veo('productos.precio') || veo('productos.editar');
+  const tit = !f.act.ficha ? 'Sin ficha: la bolsa se marca en su ficha' : !puede ? 'Tu perfil no puede cambiar la bolsa'
+    : f.bolsa ? 'Lleva bolsa: apagala para que no se sume a la venta' : 'Sin bolsa: prendela para sumarle la bolsa a la venta';
+  return `<td class="pr-bolsa" id="pr-b-${i}" data-valor="${f.bolsa ? 'Lleva bolsa' : 'Sin bolsa'}" title="${esc(tit)}"><input type="checkbox" class="sw sw-chico" aria-label="Lleva bolsa ${esc(f.sku)}"${f.bolsa ? ' checked' : ''}${f.act.ficha && puede ? '' : ' disabled'} onchange="prBolsaCambiar(${i}, this)"></td>`;
+}
+async function prBolsaCambiar(i, inp) {
+  const f = PR.filas[i]; if (!f) return;
+  const lleva = inp.checked;
+  inp.disabled = true;
+  const reg = await registrarQuien('productos.precio', { accion: lleva ? 'lleva bolsa' : 'sin bolsa', sku: f.sku });
+  if (!reg) { inp.checked = !lleva; inp.disabled = false; return; }
+  const { error } = await reg.db.rpc('productos_bolsa_marcar', { p_sku: f.sku, p_lleva: lleva, p_registro: reg.id || null });
+  inp.disabled = false;
+  if (error) { inp.checked = !lleva; return avisoError(error); }
+  f.bolsa = lleva; f.act.bolsa = lleva;
+  if (PR.modo === 'pct' && PR.camposTabla.includes('venta')) prVentaFila(f);   // la venta por regla, con o sin la bolsa
+  const td = document.getElementById('pr-b-' + i);
+  if (td) { td.dataset.valor = lleva ? 'Lleva bolsa' : 'Sin bolsa'; td.title = lleva ? 'Lleva bolsa: apagala para que no se sume a la venta' : 'Sin bolsa: prendela para sumarle la bolsa a la venta'; }
+  prActualizarFila(i); resumenPrecios();
+  toast(`${lleva ? '🛍 ' : ''}${f.sku} ${lleva ? 'lleva bolsa' : 'sin bolsa'}: quedó grabado en su ficha`, 'success');
 }
 function pintarTablaPrecios() {
   const cs = PR.camposTabla, el = document.getElementById('pr-tabla'), conRegla = prConRegla();
@@ -2650,9 +2699,10 @@ function pintarTablaPrecios() {
     <div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
+      <th class="pr-bolsa" title="Si lleva bolsa: a la venta por regla se le suma el importe de la bolsa (📐 Reglas). Prendé o apagá la llave y queda grabado en la ficha del artículo, para la próxima">Bolsa</th>
       ${cs.map(c => c === 'costo' && prCostoConDto()
-        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num" title="Diferencia del costo en %, en rojo si sube y en verde si baja: sale sola de la compra nueva menos el descuento (no se cambia acá)">%</th>`
-        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num" title="Diferencia en %, en rojo si sube y en verde si baja: cambiala para darle otro % a ese artículo">%</th>`).join('')}
+        ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num pr-pct-th" title="Diferencia del costo en %, en rojo si sube y en verde si baja: sale sola de la compra nueva menos el descuento (no se cambia acá)">%</th>`
+        : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num pr-pct-th" title="Diferencia en %, en rojo si sube y en verde si baja: cambiala para darle otro % a ese artículo">%</th>`).join('')}
       ${conRegla ? '<th title="La regla de cada artículo (se puede cambiar) y la cuenta del precio de venta">Regla</th>' : ''}<th title="Qué va a pasar con cada artículo: cambia, sin cambio, no se aplica, 🔒 Dragonfish o un error; después de grabar, ✅ grabado o ⏳ la hora en que rige la venta">Estado</th></tr></thead>
     <tbody>${PR.filas.map((f, i) => prFila(f, i, cs, conRegla)).join('')}</tbody></table></div>`;
   prTildeTodos();
@@ -2756,7 +2806,7 @@ function resumenPrecios() {
   const venta = PR.camposTabla.includes('venta');
   const costoRaro = prCostoConDto() ? PR.filas.filter(prCostoRaro).length : 0;
   const cargar = PR.filas.filter(f => !f.off && prParaCargar(f)).length;
-  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} para el Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
+  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} para el Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
     ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">La venta rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
     <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar la tabla (con los precios nuevos de los tildados) a un archivo para Excel. Lo que es para el Dragonfish queda anotado en la bitácora">📥 Excel</button>
     <button class="pill-pri" onclick="aplicarPrecios()" ${items.length ? '' : 'disabled'}>✅ Grabar ${items.length}</button></div>`;
@@ -3155,7 +3205,7 @@ function pintarSugeridoAlta() {
 }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=45"></script>
+<script src="manual.js?v=46"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
