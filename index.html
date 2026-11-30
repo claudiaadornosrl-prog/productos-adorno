@@ -958,6 +958,58 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
 .btn, .act { border-radius: 999px; }
 .btn { border: 1.5px solid var(--fm-borde); color: var(--text); padding: 7px 16px; font-weight: 600; }
 .act { padding: 7px 16px; font-weight: 600; }
+/* (30-nov-2026, JP: «los títulos ya se comen la mitad de la pantalla» → opción 1) en el celular, Artículos queda en un renglón:
+   el buscador y el botón «Filtros», que abre una hoja desde abajo con estado, proveedor, lista, vista y filtros; el ➕ flota */
+.solo-cel, #p-hoja, #p-hoja-velo { display: none; }
+@media (max-width: 700px) {
+  #content-buscar .filters { padding: 5px 6px; gap: 6px; margin-bottom: 8px; flex-wrap: nowrap; border-radius: 999px; }
+  #content-buscar .filters #p-busca { min-width: 0 !important; flex: 1; font-size: 16px; padding: 0 12px; }
+  .solo-cel { display: inline-flex; }
+  #p-filtros-btn { align-items: center; gap: 6px; height: 38px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #94a3b8; background: #fff; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; white-space: nowrap; cursor: pointer; flex: none; }
+  #p-filtros-btn .ico { width: 16px; height: 16px; }
+  #p-filtros-btn i { font-style: normal; background: #facc15; color: #713f12; border-radius: 999px; padding: 0 7px; font-size: 12px; }
+  #p-filtros-btn i:empty { display: none; }
+  #p-hoja-velo.ab { display: block; position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 9100; }
+  #p-hoja.ab { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9101; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(15,23,42,.25); padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)); max-height: 82vh; max-height: 82dvh; overflow: auto; }
+  #p-hoja h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; }
+  #p-hoja h3 button { margin-left: auto; background: none; border: 0; color: var(--primary); font: inherit; font-size: 13.5px; cursor: pointer; padding: 4px 6px; }
+  #p-hoja .hoja-g { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  #p-hoja select { font: inherit; font-size: 16px; color: var(--text); background-color: #fff; border: 1.5px solid #94a3b8; border-radius: 999px; height: 40px; padding: 0 14px; box-sizing: border-box; max-width: 100% !important; }
+  #p-hoja .vistas { border: 1.5px solid #94a3b8; border-radius: 999px; padding: 3px 5px; height: 40px; box-sizing: border-box; align-items: center; }
+  #p-hoja .vbtn { border-radius: 999px; padding: 7px 11px; }
+  #p-hoja .fchips { margin: 0 0 14px; gap: 8px; }
+  #p-hoja .fchip { padding: 7px 13px; font-size: 13.5px; color: var(--text); border-color: #94a3b8; }
+  #p-hoja .fchip.on { color: #fff; border-color: var(--primary); }
+  #p-hoja > .pill-pri { width: 100%; height: 44px; font-size: 15px; }
+  #p-nuevo { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 90; }
+  #p-nuevo > .pill-pri { width: 54px; height: 54px; border-radius: 50%; padding: 0; font-size: 0; box-shadow: 0 6px 16px rgba(3,105,161,.45); display: flex; align-items: center; justify-content: center; }
+  #p-nuevo > .pill-pri::before { content: '+'; font-size: 34px; font-weight: 400; line-height: 1; }
+  #p-nuevo .nuevo-menu { top: auto; bottom: 62px; width: min(320px, calc(100vw - 32px)); }
+  #p-stat { padding-bottom: 150px !important; }
+  .sel-barra { border-radius: 22px; }
+  #p-hoja .fchip.limpiar { display: none !important; }
+  .no-cel { display: none !important; }
+  /* Precios y Pedidos: la cabecera en un renglón; el formulario de Precios se pliega cuando ya hay tabla */
+  #content-precios > .card.pr-cabeza, #content-pedidos > .card:first-child { padding: 8px 10px; margin-bottom: 8px; }
+  #content-precios .pr-cabeza h3 { display: none; }
+  #pr-modo { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; } #pr-modo::-webkit-scrollbar { display: none; }
+  #pr-modo .fchip, #pc-filtro .fchip { white-space: nowrap; flex: none; padding: 6px 12px; font-size: 13px; }
+  #content-pedidos > .card:first-child h3 { font-size: 15px; }
+  .pr-barra { margin-top: 8px; padding: 7px; gap: 6px; border-radius: 22px; }
+  .pr-barra .pil.prov { flex: 1 1 100%; }
+  .pr-barra .pil.pct { flex: 0 0 96px; } .pr-barra .pil.pct input { width: 100%; }
+  .pr-barra .pil.pr-campos { flex: 1 1 190px; min-width: 0; justify-content: center; }
+  .pr-barra .pil.regla { flex: 1 1 110px; min-width: 0; } .pr-barra .pil.regla select { width: 100%; }
+  .pr-barra .pil.red { flex: none; } .pr-barra .pil.red select { width: 98px; }
+  .pr-barra .pil.sw-p { flex: none; } .pr-barra > .pill-pri { flex: 1 1 0; }
+  .pr-barra .pil select, .pr-barra .pil input:not([type=checkbox]) { font-size: 16px; }
+  #pr-abrir { align-items: center; height: 34px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #94a3b8; background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; flex: none; cursor: pointer; }
+  #content-precios:not(.pr-plegado) #pr-abrir { display: none; }
+  #content-precios.pr-plegado #pr-form, #content-precios.pr-plegado #pr-modo { display: none; }
+  #content-precios.pr-plegado .pr-res { flex: 1 1 100%; }
+  .pr-res { flex: 1 1 100%; } .pr-res > div { justify-content: flex-start; } .pr-res > div > div:first-child { text-align: left; min-width: 0 !important; flex: 1 1 100% !important; }
+  .pr-res .pr-rige { flex: 1 1 100%; } .pr-res .pr-rige input { flex: 1; width: auto; min-width: 0; }
+}
 </style>
 </head>
 <body>
@@ -998,6 +1050,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
       <div class="filters">
         <input type="search" id="p-busca" placeholder="🔍 SKU, descripción o proveedor…" style="min-width:280px;flex:1"
                oninput="buscarTexto(this.value)" onkeydown="if(event.key==='Enter') buscarTexto(this.value, true)">
+        <button id="p-filtros-btn" class="solo-cel" onclick="hojaFiltros(true)" title="Estado, proveedor, lista de precios, vista y filtros"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>Filtros<i id="p-filtros-n"></i></button>
         <select id="p-filtro" onchange="PROD.filtro=this.value; buscar()" title="Estado">
           <option value="activos">Activos</option>
           <option value="todos">Todos (con discontinuados)</option>
@@ -1037,6 +1090,14 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
       <div id="p-lista"></div>
       <!-- (13-oct, JP) el "Mostrando N · Ver más" va abajo de la tabla para no comer el encabezado -->
       <div class="stat" id="p-stat" style="text-align:center;padding:12px;font-size:13px;color:var(--muted)"></div>
+      <!-- (30-nov-2026) celular: la hoja de filtros; acomodarCel() le trae los desplegables y los filtros, y los devuelve en la compu -->
+      <div id="p-hoja-velo" onclick="hojaFiltros(false)"></div>
+      <div id="p-hoja" role="dialog" aria-label="Filtros">
+        <h3>Filtros<button onclick="hojaLimpiar()">Limpiar</button></h3>
+        <div class="hoja-g" id="p-hoja-sel"></div>
+        <div id="p-hoja-chips"></div>
+        <button class="pill-pri" onclick="hojaFiltros(false)">Ver los artículos</button>
+      </div>
     </section>
     <section id="content-juegos" class="tab-content">
       <div style="margin-bottom:8px"><button class="pill-no" onclick="switchTab('buscar')">← Artículos</button></div>
@@ -1079,6 +1140,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
             <button class="fchip" data-m="reglas" onclick="modoPrecios('reglas')">📐 Reglas</button>
             <button class="fchip" data-m="bitacora" onclick="modoPrecios('bitacora')">🕘 Bitácora</button>
           </span>
+          <button id="pr-abrir" class="solo-cel" onclick="prPlegar(false)" title="Volver a ver el proveedor, la modificación y las reglas">✏️ Cambiar lo elegido</button>
           <div id="pr-resumen" class="pr-res"></div>
         </div>
         <div id="pr-form"></div>
@@ -1092,7 +1154,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
     <section id="content-pedidos" class="tab-content">
       <div class="card">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <h3 style="margin:0;flex:1"><span data-ayuda="Los dejan los locales desde Stock (📝 en la tarjeta del artículo) cuando algo de un artículo está mal: la descripción, el precio, el proveedor, la foto… Corregilo donde corresponda (hasta el 1-ene, en el Dragonfish o con ➕ Nuevo en Artículos) y marcalo ✅ Hecho, o Descartar si no hay que cambiar nada. A quien lo pidió le llega el aviso con tu respuesta.">📝 Pedidos de corrección de los locales</span></h3>
+          <h3 style="margin:0;flex:1"><span data-ayuda="Los dejan los locales desde Stock (📝 en la tarjeta del artículo) cuando algo de un artículo está mal: la descripción, el precio, el proveedor, la foto… Corregilo donde corresponda (hasta el 1-ene, en el Dragonfish o con ➕ Nuevo en Artículos) y marcalo ✅ Hecho, o Descartar si no hay que cambiar nada. A quien lo pidió le llega el aviso con tu respuesta.">📝 Pedidos<span class="no-cel"> de corrección de los locales</span></span></h3>
           <span class="pc-filtro" id="pc-filtro">
             <button class="fchip on" data-e="pendiente" onclick="filtroPedidos('pendiente')">⏳ Pendientes</button>
             <button class="fchip" data-e="resueltos" onclick="filtroPedidos('resueltos')">✅ Resueltos</button>
@@ -1401,6 +1463,28 @@ function setVista(v) { PROD.vista = v; _prodGuardarPref(); pintarLista(); }
 PROD.extras = new Set();
 function toggleFiltro(f) { if (PROD.extras.has(f)) PROD.extras.delete(f); else PROD.extras.add(f); if (f === 'sin_categoria') PROD.orden = { col: null, dir: 1 }; _pintarChips(); buscar(); }
 function limpiarFiltros() { PROD.extras.clear(); _pintarChips(); buscar(); }
+// (30-nov-2026, JP: opción 1 del celular) con la pantalla angosta, los desplegables, la vista y los filtros se mudan a una hoja
+// que sube desde abajo; en la compu vuelven a su lugar. Son los mismos elementos: no hay dos juegos de controles.
+const CEL = window.matchMedia('(max-width: 700px)');
+function acomodarCel() {
+  const fl = document.querySelector('#content-buscar .filters'), nuevo = document.getElementById('p-nuevo'), hs = document.getElementById('p-hoja-sel'),
+    hc = document.getElementById('p-hoja-chips'), ch = document.getElementById('p-fchips');
+  if (!fl || !hs || !hc || !ch) return;
+  const piezas = ['p-filtro', 'p-prov', 'p-lista-precio'].map(id => document.getElementById(id)).concat(document.querySelector('#content-buscar .vistas')).filter(Boolean);
+  if (CEL.matches) { piezas.forEach(e => hs.appendChild(e)); hc.appendChild(ch); }
+  else { piezas.forEach(e => fl.insertBefore(e, nuevo)); fl.after(ch); hojaFiltros(false); }
+  hojaCuenta();
+}
+function hojaFiltros(abrir) { ['p-hoja', 'p-hoja-velo'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('ab', !!abrir); }); }
+// cuántos filtros hay prendidos: se ve en el botón, porque en el celular los filtros quedan guardados en la hoja
+function hojaCuenta() { const n = PROD.extras.size + (PROD.filtro !== 'activos' ? 1 : 0) + (PROD.prov ? 1 : 0), el = document.getElementById('p-filtros-n'); if (el) el.textContent = n || ''; }
+function hojaLimpiar() {
+  PROD.extras.clear(); PROD.filtro = 'activos'; PROD.prov = null;
+  const f = document.getElementById('p-filtro'), pv = document.getElementById('p-prov'); if (f) f.value = 'activos'; if (pv) pv.value = '';
+  _pintarChips(); buscar();
+}
+CEL.addEventListener('change', acomodarCel);
+document.addEventListener('DOMContentLoaded', acomodarCel);
 function _pintarChips() {
   document.querySelectorAll('#p-fchips .fchip[data-f]').forEach(b => b.classList.toggle('on', PROD.extras.has(b.dataset.f)));
   const l = document.querySelector('#p-fchips .limpiar'); if (l) l.style.display = PROD.extras.size ? '' : 'none';
@@ -1553,6 +1637,7 @@ async function buscar(mas) {
   const el = document.getElementById('p-lista');
   if (!(permiso('productos.buscar') === 'h' || PERM_VISTO.has('productos.buscar'))) return;   // (14-nov) Hub
   PROD.pag = mas ? (PROD.pag || 1) + 1 : 1;
+  hojaCuenta();
   if (!mas) el.innerHTML = '<div class="empty">Buscando…</div>';
   const lim = 300 * PROD.pag;
   let data, error;
@@ -2506,7 +2591,10 @@ async function abrirPrecios() {
   if (!document.getElementById('pr-prov') && !document.getElementById('pg-cuerpo')) pintarFormPrecios();
   pintarPanelReglas();
 }
+// (30-nov-2026, JP: celular) cuando ya hay tabla, el formulario se pliega para dejarle la pantalla; «✏️ Cambiar lo elegido» lo trae
+function prPlegar(si) { const c = document.getElementById('content-precios'); if (c) c.classList.toggle('pr-plegado', !!si); }
 function modoPrecios(m) {
+  prPlegar(false);
   PR.modo = m; PR.filas = [];
   document.querySelectorAll('#pr-modo .fchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   document.getElementById('pr-tabla').innerHTML = ''; prSinResumen();
@@ -2665,6 +2753,7 @@ async function preciosActuales(skus) {
   return out;
 }
 async function armarPct() {
+  PR._plegar = true;
   const sel = document.getElementById('pr-prov'), prov = sel.value, disc = document.getElementById('pr-disc').checked;
   prLeerOpciones();
   if (!prov) return toast('Elegí el proveedor.', 'error');
@@ -2983,6 +3072,7 @@ function pgTexto() {
   return [cols.map(c => T[c[0]]).join('\t')].concat(PG.filas.filter(f => String(f.sku || '').trim()).map(f => cols.map(c => String(f[c[0]] || '').trim()).join('\t'))).join('\n');
 }
 async function armarPegado() {
+  PR._plegar = true;
   const r = parsearPegado(pgTexto());
   if (r.error) return toast(r.error, 'error');
   let campos = r.campos;
@@ -3131,6 +3221,7 @@ async function prBolsaCambiar(i, inp) {
 function pintarTablaPrecios() {
   const cs = PR.camposTabla, el = document.getElementById('pr-tabla'), conRegla = prConRegla();
   if (conRegla) prReglaOcultaLaPrimeraVez();
+  if (PR._plegar) { PR._plegar = false; prPlegar(true); }   // recién armada: en el celular se pliega el formulario
   el.innerHTML = `<div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
@@ -3880,7 +3971,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=68"></script>
+<script src="manual.js?v=69"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
