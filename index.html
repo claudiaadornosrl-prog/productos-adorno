@@ -559,6 +559,19 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .nuevo-menu { position: absolute; top: 42px; right: 0; z-index: 30; width: 320px; background: #fff; border: 1px solid #cbd5e1; border-radius: 18px; box-shadow: 0 10px 30px rgba(15,23,42,.18); padding: 8px; }
 .nuevo-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--text); }
 .nuevo-menu button:hover { background: #f0f7fc; } .nuevo-menu b { display: block; } .nuevo-menu small { color: #475569; font-size: 12px; }
+/* (30-nov, JP) ➕ Nuevo → Varios artículos: planilla para escribir o pegar desde Excel */
+#ov-varios { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 600; display: flex; align-items: flex-start; justify-content: center; padding: 20px 10px; overflow: auto; }
+#ov-varios .box { background: #fff; border-radius: 22px; width: 100%; max-width: 1380px; box-shadow: 0 20px 50px rgba(15,23,42,.35); }
+.vr-caja { overflow: auto; max-height: 62vh; background: #fff; border: 1px solid #cfe3f1; border-radius: 14px; }
+.vr-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
+.vr-tabla th { position: sticky; top: 0; z-index: 1; background: #e0f2fe; color: #0369a1; text-align: left; padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+.vr-tabla td { border: 1px solid #e2e8f0; padding: 0; }
+.vr-tabla td.vr-n { text-align: center; color: #94a3b8; font-size: 11px; padding: 0 6px; background: #f8fafc; }
+.vr-tabla input.vr-in { width: 100%; min-width: 86px; border: 0; padding: 7px 8px; font: inherit; font-size: 13px; background: transparent; color: var(--text); outline: none; text-transform: uppercase; }
+.vr-tabla input.vr-in:focus { box-shadow: inset 0 0 0 2px var(--primary); }
+.vr-tabla td.mal { background: #fee2e2; } .vr-tabla td.vr-est { padding: 0 8px; white-space: nowrap; min-width: 170px; }
+.vr-tabla input.vr-in[data-k="desc"] { min-width: 230px; } .vr-tabla input.vr-in[data-k="compra"], .vr-tabla input.vr-in[data-k="venta"] { text-align: right; min-width: 80px; }
+.vr-tabla input.vr-in[data-k="bolsa"] { min-width: 54px; text-align: center; }
 .thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
@@ -966,6 +979,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
           <button class="pill-pri" onclick="menuNuevo(event)" title="Crear artículos">➕ Nuevo ▾</button>
           <div class="nuevo-menu" id="p-nuevo-menu" hidden>
             <button id="pn-uno" onclick="menuNuevo(); abrirAlta()"><b>➕ Un artículo</b><small>Cargar un artículo nuevo, con categoría, origen y material.</small></button>
+            <button id="pn-varios" onclick="menuNuevo(); abrirVarios()"><b>📋 Varios artículos</b><small>Una planilla para escribir o pegar desde Excel y crearlos todos juntos.</small></button>
             <button id="pn-pend" onclick="menuNuevo(); switchTab('altas')"><b>📥 Pendientes para el Dragonfish</b><small>Los borradores cargados y el CSV para importar (hasta el 1-ene).</small></button>
           </div>
         </span>
@@ -1440,7 +1454,7 @@ async function init() {
   cargarListasPrecio();
   if (veo('productos.editar')) cargarPedidosMapa();
   const pn = document.getElementById('p-nuevo'), vA = veo('productos.altas_cargar'), vP = tabVisible('altas');
-  if (pn) { pn.style.display = vA || vP ? '' : 'none'; document.getElementById('pn-uno').style.display = vA ? '' : 'none'; document.getElementById('pn-pend').style.display = vP ? '' : 'none'; }
+  if (pn) { pn.style.display = vA || vP ? '' : 'none'; document.getElementById('pn-uno').style.display = vA ? '' : 'none'; document.getElementById('pn-varios').style.display = vA ? '' : 'none'; document.getElementById('pn-pend').style.display = vP ? '' : 'none'; }
   const pj = document.getElementById('pf-jgconf'); if (pj) pj.style.display = tabVisible('juegos') ? '' : 'none';
   if (qs.get('pedidos') && tabVisible('pedidos')) { switchTab('pedidos'); return; }
   await buscar();
@@ -2130,9 +2144,7 @@ async function altaJuegoGuardar(sku) {
   const reg = typeof _quienJuego === 'function' ? await _quienJuego({ accion: 'armar receta', juego, piezas: piezas.length }) : { db: sb };
   if (!reg) return alert(`El artículo ${juego} se guardó, pero el juego no (no se anotó quién lo hace).`);
   const { error } = await (reg.db || sb).rpc('stock_juego_guardar', { p_juego: juego, p_piezas: piezas, p_confirmar: true, p_nota: null });
-  if (error) return alert(`El artículo ${juego} se guardó, pero el juego no: ${error.message}` + (/no existe/i.test(error.message || '') ? '
-
-El juego y sus piezas tienen que existir ya como artículos. Si es un alta nueva, hasta el 1-ene primero tiene que entrar por el Dragonfish: después abrí el artículo y armá el juego.' : ''));
+  if (error) return alert(`El artículo ${juego} se guardó, pero el juego no: ${error.message}` + (/no existe/i.test(error.message || '') ? ' El juego y sus piezas tienen que existir ya como artículos. Si es un alta nueva, hasta el 1-ene primero tiene que entrar por el Dragonfish: después abrí el artículo y armá el juego.' : ''));
   toast(`🧩 Juego ${juego} guardado con ${piezas.length} pieza${piezas.length === 1 ? '' : 's'}`, 'success');
   j.tenia = true;
 }
@@ -3389,10 +3401,153 @@ function pintarSugeridoAlta() {
     <span class="mini">para arriba a</span> ${REDONDEOS.filter(Boolean).map(x => `<button type="button" class="fchip${x === u ? ' on' : ''}" onclick="ALTA.sugRed=${x}; pintarSugeridoAlta()">$ ${x.toLocaleString('es-AR')}</button>`).join(' ')}
     <button type="button" class="pill-pri" onclick="document.getElementById('al-venta').value='${prEnInput(val, 'venta')}'">usar</button></div>`;
 }
+// (30-nov-2026, JP: «crear un solo artículo o crear varios artículos de una sola vez»; eligió planilla en pantalla que además
+// acepta pegar desde Excel) ➕ Nuevo → Varios artículos. Cada renglón se revisa contra el vocabulario (proveedor, niveles,
+// origen, material) y se crea con la misma función que el alta de a uno: hasta el corte queda como borrador para el
+// Dragonfish (productos_alta_guardar); desde el corte crea el artículo (productos_articulo_guardar, con compra y venta).
+const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['compra', 'Compra'], ['venta', 'Venta']];
+const VR = { filas: [], existen: new Set(), ocupado: false };
+const vrVacia = () => ({ sku: '', desc: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', compra: '', venta: '' });
+const vrConDatos = f => VR_COLS.some(([k]) => String(f[k] || '').trim());
+const vrU = v => String(v || '').trim().toUpperCase();
+async function abrirVarios() {
+  if (!veo('productos.altas_cargar')) return toast('Tu perfil no tiene habilitado cargar altas.', 'error');
+  if (!(await cargarVocab())) return;
+  VR.filas = Array.from({ length: 8 }, vrVacia); VR.existen = new Set(); VR.ocupado = false;
+  let ov = document.getElementById('ov-varios');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'ov-varios'; document.body.appendChild(ov); }
+  const v = ALTA.vocab;
+  ov.innerHTML = `<div class="box"><div class="fm-cab"><h3>📋 Varios artículos</h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin crear" aria-label="Cerrar">✕</button></div>
+    <div class="fm-cuerpo"><div class="fm-sec">
+      <p class="fm-nota" style="margin:0 0 8px">Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empieza (las columnas, en este orden). Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. Bolsa: «sí» o «no» (vacío = sí). ${PROD.maestro === 'productos' ? 'Compra y venta son opcionales.' : 'Hasta el 1-ene quedan como pendientes para el Dragonfish, y los precios se cargan después (compra y venta no se guardan todavía).'}</p>
+      <div class="vr-caja"><table class="vr-tabla"><thead><tr><th></th>${VR_COLS.map(c => `<th>${c[1]}</th>`).join('')}<th>Estado</th></tr></thead><tbody id="vr-cuerpo"></tbody></table></div>
+      <datalist id="vr-dl-prov">${(v.proveedores || []).map(x => `<option value="${esc(x.codigo)}">${esc(x.nombre || '')}</option>`).join('')}</datalist>
+      <datalist id="vr-dl-grupo">${[...new Set((v.arbol || []).map(x => x.grupo))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="vr-dl-cat">${[...new Set((v.arbol || []).map(x => x.categoria))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <datalist id="vr-dl-origen">${(v.origenes || []).map(x => `<option value="${esc(x.v)}">`).join('')}</datalist>
+      <datalist id="vr-dl-mat">${(v.materiales || []).map(x => `<option value="${esc(x.v)}">`).join('')}</datalist>
+    </div></div>
+    <div class="fm-pie"><span class="fm-nota" id="vr-resumen" style="flex:1"></span><div class="al-acc"><button class="btn" onclick="cerrarVarios()">Cerrar</button><button class="act" id="vr-crear" onclick="crearVarios()">➕ Crear</button></div></div></div>`;
+  vrPintar();
+  setTimeout(() => document.querySelector('#vr-cuerpo input')?.focus(), 50);
+}
+function cerrarVarios() {
+  if (VR.ocupado) return;
+  if (VR.filas.some(f => vrConDatos(f) && !f.hecho) && !confirm('Hay renglones sin crear. ¿Cerrar igual?')) return;
+  document.getElementById('ov-varios')?.remove();
+}
+// qué tiene mal un renglón: { campo: motivo }
+function vrRevisar(f) {
+  const e = {}, v = ALTA.vocab || {}; if (!vrConDatos(f) || f.hecho) return e;
+  const sku = vrU(f.sku);
+  if (!sku) e.sku = 'falta el código'; else if (sku.length > 15) e.sku = 'más de 15 caracteres'; else if (!/^[A-Z0-9][A-Z0-9 ._\/\\-]*$/.test(sku)) e.sku = 'solo letras, números, punto, guion y barra';
+  else if (VR.filas.filter(x => vrU(x.sku) === sku).length > 1) e.sku = 'está repetido en la planilla'; else if (VR.existen.has(sku)) e.sku = 'el código ya existe';
+  const d = String(f.desc || '').trim(); if (!d) e.desc = 'falta la descripción'; else if (d.length > 100) e.desc = 'más de 100 caracteres';
+  const pv = vrU(f.prov), pr = (v.proveedores || []).find(x => vrU(x.codigo) === pv || vrU(x.nombre) === pv);
+  if (!pv) e.prov = 'falta el proveedor'; else if (!pr) e.prov = 'ese proveedor no existe (código o nombre)';
+  const g = vrU(f.grupo), c = vrU(f.cat), arbol = v.arbol || [];
+  if (!g) e.grupo = 'falta el Nivel 1'; else if (!arbol.some(x => vrU(x.grupo) === g)) e.grupo = 'ese Nivel 1 no existe';
+  if (!c) e.cat = 'falta el Nivel 2'; else if (!e.grupo && !arbol.some(x => vrU(x.grupo) === g && vrU(x.categoria) === c)) e.cat = 'ese Nivel 2 no existe dentro de ' + g;
+  if (vrU(f.cla).length > 10) e.cla = 'más de 10 caracteres';
+  const o = vrU(f.origen); if (!o) e.origen = 'falta el origen'; else if (!(v.origenes || []).some(x => vrU(x.v) === o)) e.origen = 'ese origen no existe';
+  const m = vrU(f.mat); if (!m) e.mat = 'falta el material'; else if (!(v.materiales || []).some(x => vrU(x.v) === m)) e.mat = 'ese material no existe';
+  if (!['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(f.bolsa))) e.bolsa = 'poné sí o no';
+  for (const k of ['compra', 'venta']) { const n = numAR(f[k]); if (n != null && (isNaN(n) || n < 0)) e[k] = 'no es un importe'; }
+  return e;
+}
+function vrEstado(f, e) {
+  if (f.hecho) return `<span class="chip green">✅ ${esc(f.hecho)}</span>`;
+  if (f.error) return `<span class="chip red" title="${esc(f.error)}">${esc(String(f.error).slice(0, 34))}</span>`;
+  if (!vrConDatos(f)) return '';
+  const k = Object.keys(e);
+  return k.length ? `<span class="chip red" title="${esc(Object.values(e).join(' · '))}">${esc(e[k[0]])}${k.length > 1 ? ' +' + (k.length - 1) : ''}</span>` : '<span class="chip" style="background:var(--primary-bg);color:var(--primary)">listo</span>';
+}
+const VR_LISTA = { prov: 'vr-dl-prov', grupo: 'vr-dl-grupo', cat: 'vr-dl-cat', origen: 'vr-dl-origen', mat: 'vr-dl-mat' };
+function vrPintar() {
+  const tb = document.getElementById('vr-cuerpo'); if (!tb) return;
+  if (!VR.filas.length || vrConDatos(VR.filas[VR.filas.length - 1])) VR.filas.push(vrVacia());   // siempre queda un renglón libre al final
+  tb.innerHTML = VR.filas.map((f, i) => { const e = vrRevisar(f);
+    return `<tr id="vr-f-${i}"><td class="vr-n">${i + 1}</td>${VR_COLS.map(([k]) => `<td class="${e[k] ? 'mal' : ''}" title="${esc(e[k] || '')}"><input class="vr-in" data-i="${i}" data-k="${k}" value="${esc(f[k] || '')}" ${VR_LISTA[k] ? `list="${VR_LISTA[k]}"` : ''} ${f.hecho ? 'disabled' : ''} oninput="vrEscribir(this)" onpaste="vrPegar(event, this)"></td>`).join('')}<td class="vr-est">${vrEstado(f, e)}</td></tr>`; }).join('');
+  vrResumen();
+}
+function vrMarcar(i) {   // actualiza los rojos y el estado de un renglón sin volver a dibujar (no pierde el cursor)
+  const f = VR.filas[i], tr = document.getElementById('vr-f-' + i); if (!f || !tr) return;
+  const e = vrRevisar(f);
+  tr.querySelectorAll('input.vr-in').forEach(inp => { const td = inp.parentElement, m = e[inp.dataset.k] || ''; td.classList.toggle('mal', !!m); td.title = m; });
+  tr.querySelector('.vr-est').innerHTML = vrEstado(f, e);
+}
+function vrResumen() {
+  const con = VR.filas.filter(f => vrConDatos(f) && !f.hecho), listos = con.filter(f => !Object.keys(vrRevisar(f)).length && !f.error), hechos = VR.filas.filter(f => f.hecho).length;
+  const r = document.getElementById('vr-resumen'), b = document.getElementById('vr-crear');
+  if (r) r.textContent = con.length || hechos ? `${con.length} ${con.length === 1 ? 'renglón' : 'renglones'} · ${listos.length} listo${listos.length === 1 ? '' : 's'} · ${con.length - listos.length} con algo para corregir${hechos ? ' · ' + hechos + ' ya creado' + (hechos === 1 ? '' : 's') : ''}` : 'Todavía no hay renglones cargados.';
+  if (b) { b.disabled = !listos.length || VR.ocupado; b.textContent = listos.length ? `➕ Crear ${listos.length === 1 ? 'el listo' : 'los ' + listos.length + ' listos'}` : '➕ Crear'; }
+}
+function vrEscribir(inp) {
+  const i = +inp.dataset.i, f = VR.filas[i]; if (!f) return;
+  f[inp.dataset.k] = inp.value; f.error = null;
+  if (i === VR.filas.length - 1 && vrConDatos(f)) {   // se usó el último renglón: aparece otro libre
+    VR.filas.push(vrVacia()); const k = inp.dataset.k, pos = inp.selectionStart; vrPintar();
+    const n = document.querySelector(`#vr-f-${i} input[data-k="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} }
+    return;
+  }
+  if (inp.dataset.k === 'sku') VR.filas.forEach((_, j) => vrMarcar(j)); else vrMarcar(i);   // el código puede dejar de estar repetido en otro renglón
+  vrResumen();
+}
+function vrPegar(ev, inp) {
+  const txt = (ev.clipboardData || window.clipboardData)?.getData('text') || '';
+  if (!/[\t\n]/.test(txt)) return;   // un solo valor: pega normal
+  ev.preventDefault();
+  const lineas = txt.replace(/\r/g, '').split('\n').filter((l, n, a) => l.trim() !== '' || n < a.length - 1);
+  const i0 = +inp.dataset.i, k0 = VR_COLS.findIndex(c => c[0] === inp.dataset.k);
+  let salto = 0;   // si la primera fila son los títulos (CODIGO, DESCRIPCION…), se saltea
+  if (/^(codigo|código|sku)$/i.test((lineas[0] || '').split('\t')[0].trim())) salto = 1;
+  lineas.slice(salto).forEach((l, n) => {
+    const i = i0 + n; while (VR.filas.length <= i) VR.filas.push(vrVacia());
+    if (VR.filas[i].hecho) return;
+    l.split('\t').forEach((val, c) => { const col = VR_COLS[k0 + c]; if (col) VR.filas[i][col[0]] = val.trim(); });
+    VR.filas[i].error = null;
+  });
+  vrPintar();
+}
+async function crearVarios() {
+  if (VR.ocupado) return;
+  let listos = VR.filas.filter(f => vrConDatos(f) && !f.hecho && !Object.keys(vrRevisar(f)).length);
+  if (!listos.length) return toast('No hay renglones listos para crear.');
+  // los códigos que ya existen no se crean de nuevo (ni se pisan): se marcan en rojo
+  VR.ocupado = true; vrResumen();
+  try {
+    const skus = listos.map(f => vrU(f.sku));
+    for (let n = 0; n < skus.length; n += 150) {
+      const { data, error } = await sb.from('productos_catalogo').select('sku').in('sku', skus.slice(n, n + 150));
+      if (error) throw error; for (const r of data || []) VR.existen.add(vrU(r.sku));
+    }
+  } catch (e) { VR.ocupado = false; vrResumen(); return avisoError(e); }
+  listos = listos.filter(f => !VR.existen.has(vrU(f.sku)));
+  if (!listos.length) { VR.ocupado = false; vrPintar(); return toast('Esos códigos ya existen: están marcados en rojo.', 'error'); }
+  const maestro = PROD.maestro === 'productos';
+  if (!confirm(maestro ? `Se crean ${listos.length} artículo${listos.length === 1 ? '' : 's'} en los tres locales (stock 0).\n\n¿Seguimos?` : `Se cargan ${listos.length} artículo${listos.length === 1 ? '' : 's'} como pendientes para el Dragonfish (después se baja el CSV desde ➕ Nuevo → Pendientes).\n\n¿Seguimos?`)) { VR.ocupado = false; vrPintar(); return; }
+  const reg = await registrarQuien(maestro ? 'productos.editar' : 'productos.altas_cargar', { accion: 'crear varios artículos', articulos: listos.length, skus: listos.slice(0, 30).map(f => vrU(f.sku)) });
+  if (!reg) { VR.ocupado = false; vrPintar(); return; }
+  const v = ALTA.vocab; let ok = 0;
+  for (const f of listos) {
+    const pv = vrU(f.prov), pr = (v.proveedores || []).find(x => vrU(x.codigo) === pv || vrU(x.nombre) === pv), bolsa = !['NO', 'N'].includes(vrU(f.bolsa));
+    const p = { sku: vrU(f.sku), descripcion: String(f.desc).trim(), descripcion_adicional: '', proveedor_codigo: pr.codigo, unidad_medida: 'UN', temporada: bolsa ? 'BOLSA' : '', sin_bolsa: !bolsa,
+      descuento_pct: '', grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: vrU(f.cla), origen: vrU(f.origen), material: vrU(f.mat), permitir_nuevo: false };
+    let r;
+    if (maestro) { const co = numAR(f.compra), ve = numAR(f.venta);
+      r = await reg.db.rpc('productos_articulo_guardar', { p: Object.assign({}, p, { solo_si_nuevo: true, registro: reg.id || null }, co != null ? { compra: co } : {}, ve != null ? { venta: ve } : {}) });
+    } else r = await reg.db.rpc('productos_alta_guardar', { p: Object.assign({ id: null, imagen: '', notas: 'cargado desde la planilla de varios artículos' }, p) });
+    if (r.error) f.error = errTxt(r.error); else { f.hecho = maestro ? 'creado' : 'pendiente para el Dragonfish'; ok++; }
+    const i = VR.filas.indexOf(f); vrMarcar(i); document.querySelectorAll(`#vr-f-${i} input`).forEach(x => { x.disabled = !!f.hecho; });
+  }
+  VR.ocupado = false; vrPintar();
+  toast(`${ok} artículo${ok === 1 ? '' : 's'} ${maestro ? 'creado' : 'cargado'}${ok === 1 ? '' : 's'}${ok < listos.length ? ' · ' + (listos.length - ok) + ' con error' : ''}`, ok < listos.length ? 'error' : 'success');
+  if (ok && typeof buscar === 'function') buscar();
+}
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=56"></script>
+<script src="manual.js?v=57"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>
