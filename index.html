@@ -800,6 +800,60 @@ tr.dim { color: var(--muted); }
   .fc-flecha { display: flex; justify-content: center; gap: 6px; } .fc-flecha br { display: none; } .fc-flecha .fl { order: -1; transform: rotate(90deg); }
 }
 @media (max-width: 600px) { main { padding: 10px; } th, td { padding: 8px 8px; font-size: 13px; } header h1 { font-size: 16px; } }
+/* ═══ (29-nov-2026, JP: «estas fichas que son así todas muy pálidas, muy blancas, que son difíciles de leer, vamos a
+   cambiarlas» → eligió la «Opción 1 · Secciones de color») Los formularios: barra del color del módulo arriba, cada parte en un
+   panel celeste con su número, títulos oscuros, casillas blancas con el borde marcado, llaves en lugar de casillas de tildar y
+   todo en pastilla. Maqueta: _maquetas/fichas_opciones.html ═══ */
+:root { --fm-panel: #f0f7fc; --fm-borde-panel: #cfe3f1; --fm-borde: #94a3b8; --fm-ayuda: #475569; }
+#ov-alta .box.fm { padding: 0; border-radius: 22px; box-shadow: 0 20px 50px rgba(15,23,42,.35); }
+.fm-cab { position: sticky; top: 0; z-index: 2; background: var(--primary); color: #fff; padding: 15px 20px; display: flex; align-items: center; gap: 10px; border-radius: 22px 22px 0 0; }
+.fm-cab h3 { margin: 0; flex: 1; font-size: 20px; font-weight: 700; }
+.fm-x { width: 34px; height: 34px; flex: none; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.fm-x:hover { background: rgba(255,255,255,.3); }
+.fm-cuerpo { padding: 16px 18px 4px; display: flex; flex-direction: column; gap: 14px; }
+.fm-sec { background: var(--fm-panel); border: 1px solid var(--fm-borde-panel); border-radius: 18px; padding: 13px 15px 15px; }
+.fm-tit { margin: 0 0 12px; font-size: 13.5px; font-weight: 700; color: var(--primary-dark); text-transform: uppercase; letter-spacing: .04em; display: flex; align-items: center; gap: 8px; }
+.fm-tit b { background: var(--primary); color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12px; letter-spacing: 0; }
+.fm-pie { padding: 12px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.fm-pie .al-acc { margin-top: 0; }
+.fm-nota { font-size: 12.5px; color: var(--fm-ayuda); }
+/* las casillas */
+.al-form label, .form label { font-size: 13px; font-weight: 700; color: var(--text); gap: 5px; }
+.al-form input, .al-form select, .al-form textarea, .form input, .form select, .form textarea { border: 1.5px solid var(--fm-borde); border-radius: 999px; padding: 8px 14px; font-size: 14.5px; color: var(--text); background: #fff; }
+.al-form textarea, .form textarea { border-radius: 18px; }
+.al-form input::placeholder, .form input::placeholder, .pr-form input::placeholder, .pr-form textarea::placeholder { color: #64748b; text-transform: none; }
+.al-form input:focus, .al-form select:focus, .form input:focus, .form select:focus, .pr-form input:focus, .pr-form select:focus, .pr-form textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,105,161,.2); }
+.al-form input[readonly] { background: #e2e8f0; }
+.al-form .ayuda { font-size: 12px; color: var(--fm-ayuda); padding-left: 6px; }
+.al-form .ayuda.ok { color: var(--green); } .al-form .ayuda.mal { color: var(--red); } .al-form .ayuda a { color: var(--primary-dark); font-weight: 700; }
+.al-form .sug { background: #fff; border: 1px solid var(--fm-borde-panel); }
+/* los formularios de adentro de las pestañas (Precios, Reglas, la ficha), en panel celeste */
+.pr-form { background: var(--fm-panel); border: 1px solid var(--fm-borde-panel); border-radius: 18px; padding: 12px 14px; }
+.pr-form .pr-venta { background: transparent; border: 0; padding: 0; border-radius: 0; flex: 1; }
+.pr-form label, .pr-rige { font-size: 13px; font-weight: 700; color: var(--text); gap: 5px; }
+.pr-form select, .pr-form input:not([type=checkbox]), .pr-rige input { border: 1.5px solid var(--fm-borde); font-size: 14px; padding: 7px 13px; }
+.pr-form textarea { border: 1.5px solid var(--fm-borde); background: #fff; }
+.pr-form #rg-tramos > .mini, .pr-form .rg-tramo .mini { color: var(--text); font-weight: 700; font-size: 13px; }
+.pr-form .pill-no, .card:has(> .form) .btn { background: #fff; color: var(--text); border: 1.5px solid var(--fm-borde); padding: 7px 16px; font-size: 13px; }
+.pr-form .pr-campos .mini, .pr-form.col > .mini { color: var(--text); font-weight: 700; font-size: 13px; }
+.card:has(> .form) .mini, .fm-sec .mini { color: var(--fm-ayuda); }
+.pr-form .fchip:not(.on) { color: var(--text); border-color: var(--fm-borde); }
+.card:has(> .form) { background: var(--fm-panel); border-color: var(--fm-borde-panel); border-radius: 18px; }
+/* llave en lugar de casilla de tildar */
+input.sw { appearance: none; -webkit-appearance: none; width: 42px; height: 24px; flex: none; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #cbd5e1; position: relative; cursor: pointer; transition: background .15s; }
+input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+input.sw:checked { background: var(--primary); } input.sw:checked::after { left: 21px; }
+input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset: 2px; }
+.al-form input.sw, .form input.sw, .pr-form input.sw { border: 0; padding: 0; box-shadow: none; }
+.jg-lab { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
+.jg-in { font: inherit; font-size: 14.5px; color: var(--text); background: #fff; border: 1.5px solid var(--fm-borde); border-radius: 999px; padding: 7px 13px; text-transform: uppercase; }
+.jg-in[readonly] { background: #e2e8f0; } .jg-in:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(3,105,161,.2); }
+.sw-fila { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; font-weight: 700; color: var(--text); min-height: 38px; }
+/* los botones, en pastilla */
+.al-acc .guardar { border-radius: 999px; padding: 10px 20px; }
+.btn, .act { border-radius: 999px; }
+.btn { border: 1.5px solid var(--fm-borde); color: var(--text); padding: 7px 16px; font-weight: 600; }
+.act { padding: 7px 16px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1720,45 +1774,47 @@ async function abrirAlta(id, prefill, opc) {
   if (!ov) { ov = document.createElement('div'); ov.id = 'ov-alta'; document.body.appendChild(ov); }
   const grupos = [...new Set(v.arbol.map(x => x.grupo))];
   const opt = (arr, sel) => arr.map(x => `<option value="${esc(x)}" ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  ov.innerHTML = `<div class="box">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-      <h3 style="margin:0;flex:1">${mae ? (prefill && prefill.sku ? '✏️ Editar el artículo' : '➕ Artículo nuevo') : a ? '✏️ Editar borrador' : prefill ? '✏️ Corregir en el Dragonfish' : '➕ Artículo nuevo para el Dragonfish'}</h3>
-      <button class="ib" onclick="cerrarAlta()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button>
+  ov.innerHTML = `<div class="box fm">
+    <div class="fm-cab">
+      <h3>${mae ? (prefill && prefill.sku ? '✏️ Editar el artículo' : '➕ Artículo nuevo') : a ? '✏️ Editar borrador' : prefill ? '✏️ Corregir en el Dragonfish' : '➕ Artículo nuevo para el Dragonfish'}</h3>
+      <button class="fm-x" onclick="cerrarAlta()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button>
     </div>
-    <div class="al-form">
-      <div class="al-sec">Identidad</div>
+    <div class="fm-cuerpo">
+    <div class="fm-sec"><h4 class="fm-tit"><b>1</b> Identidad</h4><div class="al-form">
       <label><span class="req">Código (SKU)</span><input id="al-sku" maxlength="15" value="${esc(d.sku || '')}" oninput="chequearSku(this.value)" ${prefill && prefill.sku ? 'readonly' : ''}><span class="ayuda" id="al-sku-ayuda">hasta 15 caracteres</span></label>
       <label class="media"><span class="req">Descripción</span><input id="al-desc" maxlength="100" value="${esc(d.descripcion || '')}"><span class="ayuda">hasta 100 · como se ve en el ticket</span></label>
       <label class="media">Descripción adicional<input id="al-adic" maxlength="254" value="${esc(d.descripcion_adicional || '')}"><span class="ayuda">medidas, detalle (opcional)</span></label>
       <label><span class="req">Proveedor</span><select id="al-prov" onchange="provCambio()"><option value="">— elegir —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}" data-desc="${p.descuento ?? ''}" ${p.codigo === d.proveedor_codigo ? 'selected' : ''}>${esc(p.nombre || p.codigo)} (${esc(p.codigo)})</option>`).join('')}</select><span class="ayuda">código ARTFAB del Dragonfish</span></label>
       <label>Descuento %<input id="al-dto" type="number" min="0" max="100" step="0.5" value="${esc(d.descuento_pct ?? '')}"><span class="ayuda">el pactado con el proveedor</span></label>
       <label>Unidad<input id="al-um" list="dl-um" maxlength="3" value="${esc(d.unidad_medida || 'UN')}"><datalist id="dl-um">${v.unidades.map(u => `<option value="${esc(u)}">`).join('')}</datalist></label>
-      <label title="Si se entrega con bolsa, al precio de venta que calcula la regla se le suma el importe de la bolsa (📐 Reglas)">Bolsa<span style="display:flex;align-items:center;gap:8px;font-weight:400;min-height:36px"><input type="checkbox" id="al-bolsa" style="width:auto" ${esBolsa(d.temporada) ? 'checked' : ''} onchange="pedirSugeridoAlta()"> 🛍 Lleva bolsa</span><input type="hidden" id="al-temp" value="${esc(esBolsa(d.temporada) ? '' : (d.temporada || ''))}"><span class="ayuda">suma la bolsa al precio por regla</span></label>
+      <label title="Si se entrega con bolsa, al precio de venta que calcula la regla se le suma el importe de la bolsa (📐 Reglas)">Bolsa<span class="sw-fila"><input type="checkbox" class="sw" id="al-bolsa" ${esBolsa(d.temporada) ? 'checked' : ''} onchange="pedirSugeridoAlta()"> 🛍 Lleva bolsa</span><input type="hidden" id="al-temp" value="${esc(esBolsa(d.temporada) ? '' : (d.temporada || ''))}"><span class="ayuda">suma la bolsa al precio por regla</span></label>
       <label class="media"${mae ? ' style="display:none"' : ''}>Imagen<input id="al-img" class="libre" maxlength="180" placeholder="C:\\FOTOS_PRODUCTOS\\<SKU>.JPG (se completa solo)" value="${esc(d.imagen || '')}"><span class="ayuda">ruta unificada; vacío = C:\\FOTOS_PRODUCTOS\\SKU.JPG</span></label>
-
-      <div class="al-sec">Tipificación · lo que tapa la gotera</div>
+    </div></div>
+    <div class="fm-sec"><h4 class="fm-tit"><b>2</b> Tipificación · lo que tapa la gotera</h4><div class="al-form">
       <label><span class="req">Nivel 1 · ambiente</span><select id="al-grupo" onchange="grupoCambio()"><option value="">— elegir —</option>${opt(grupos, d.grupo)}</select></label>
       <label><span class="req">Nivel 2 · qué es</span><select id="al-cat" onchange="catCambio()"><option value="">— elegir —</option></select><input id="al-cat-nueva" maxlength="10" placeholder="NOMBRE NUEVO (10 máx.)" style="display:none;margin-top:4px"></label>
       <label>Nivel 3 · variante<input id="al-cla" list="dl-cla" maxlength="10" onchange="pedirSugeridoAlta()" value="${esc(d.clasificacion || '')}"><datalist id="dl-cla"></datalist><span class="ayuda" id="al-cla-ayuda">opcional · de la lista</span></label>
       <label><span class="req">Origen · país</span><input id="al-origen" list="dl-origen" maxlength="10" value="${esc(d.origen || '')}"><datalist id="dl-origen">${v.origenes.map(o => `<option value="${esc(o.v)}">${o.n} artículos</option>`).join('')}</datalist></label>
       <label><span class="req">Material</span><input id="al-mat" list="dl-mat" maxlength="10" value="${esc(d.material || '')}"><datalist id="dl-mat">${v.materiales.map(o => `<option value="${esc(o.v)}">${o.n} artículos</option>`).join('')}</datalist><span class="ayuda">el principal · sin tildes (ALGODON)</span></label>
-      <label class="ancha" style="flex-direction:row;align-items:center;gap:8px;font-weight:400"><input type="checkbox" id="al-nuevo" style="width:auto"> Permitir valores nuevos (un grupo, categoría, origen o material que todavía no existe en el catálogo · solo si va a tener 5 artículos o más)</label>
+      <label class="ancha sw-fila"><input type="checkbox" class="sw" id="al-nuevo"> Permitir valores nuevos (un grupo, categoría, origen o material que todavía no existe en el catálogo · solo si va a tener 5 artículos o más)</label>
       <label class="ancha"${mae ? ' style="display:none"' : ''}>Notas internas<input id="al-notas" class="libre" maxlength="200" value="${esc(d.notas || '')}" placeholder="no salen en el CSV"></label>
-
-      <div class="al-sec al-precio" style="display:none">💲 Precios</div>
+    </div></div>
+    <div class="fm-sec al-precio" style="display:none"><h4 class="fm-tit"><b>3</b> 💲 Precios</h4><div class="al-form">
       <label class="al-precio" style="display:none">Venta · los tres locales<input id="al-venta" inputmode="decimal" placeholder="$ 0"><span class="ayuda">al peso · si lo dejás vacío, se lo ponés después desde la ficha</span></label>
       ${prVeCosto() ? `<label class="al-precio" style="display:none">Costo<input id="al-costo" inputmode="decimal" oninput="pedirSugeridoAlta()"><span class="ayuda">la compra menos los descuentos de contado</span></label>
       <label class="al-precio" style="display:none">Compra<input id="al-compra" inputmode="decimal"><span class="ayuda">lo que cobra el proveedor</span></label>
       <label class="al-precio" style="display:none">Costo en dólares<input id="al-costo_usd" inputmode="decimal" oninput="pedirSugeridoAlta()"><span class="ayuda">solo lo importado</span></label>
       <div class="al-precio ancha" id="al-sug" style="display:none"></div>` : ''}
-      ${mae ? `<div class="ancha mini" style="color:var(--muted)">Se graba en el artículo al tocar Guardar: lo ven enseguida Stock, el POS y Compras en los tres locales.${PROD.maestro !== 'productos' ? ' 🧪 Hasta el 1-ene solo se pueden grabar códigos de prueba (ZZPRUEBA…).' : ''}</div>` : ''}
+    </div></div>
     </div>
+    <div class="fm-pie">
+    ${mae ? `<div class="fm-nota">Se graba en el artículo al tocar Guardar: lo ven enseguida Stock, el POS y Compras en los tres locales.${PROD.maestro !== 'productos' ? ' 🧪 Hasta el 1-ene solo se pueden grabar códigos de prueba (ZZPRUEBA…).' : ''}</div>` : ''}
     <div class="al-acc">
       <button class="guardar" onclick="guardarAlta(false)">💾 Guardar</button>
       ${a || (prefill && prefill.sku) ? '' : '<button class="guardar sec" onclick="guardarAlta(true)" title="Guarda y deja el formulario listo para el siguiente del mismo proveedor y la misma categoría">💾 Guardar y cargar otro</button>'}
       <button class="btn" onclick="cerrarAlta()">Cancelar</button>
       <span class="mini" id="al-msg"></span>
-    </div>
+    </div></div>
   </div>`;
   grupoCambio(d.categoria, d.clasificacion);
   if (!a && !prefill && !d.sku) setTimeout(() => document.getElementById('al-sku')?.focus(), 50);
@@ -1775,7 +1831,7 @@ function mostrarPreciosAlta() {
   if (ver) pedirSugeridoAlta();
 }
 function leerPreciosAlta() {   // {} si no van precios · false si hay que frenar · {venta, costo, compra} con lo que se escribió
-  const sec = document.querySelector('#ov-alta .al-sec.al-precio');
+  const sec = document.querySelector('#ov-alta .fm-sec.al-precio');
   if (!sec || sec.style.display === 'none') return {};
   const out = {};
   for (const c of ['venta', 'costo', 'compra', 'costo_usd']) {
@@ -1851,7 +1907,7 @@ async function guardarAlta(otro) {
   const g = id => (document.getElementById(id)?.value ?? '').trim();
   const catSel = g('al-cat');
   const p = { id: ALTA.edit, sku: g('al-sku'), descripcion: g('al-desc'), descripcion_adicional: g('al-adic'), proveedor_codigo: g('al-prov'),
-    // (29-nov) la casilla «Lleva bolsa» es la Temporada BOLSA; destildada queda vacía (o con la estación que tenía, 1 a 4)
+    // (29-nov) la llave «Lleva bolsa» es la Temporada BOLSA; apagada queda vacía (o con la estación que tenía, 1 a 4)
     unidad_medida: g('al-um'), temporada: document.getElementById('al-bolsa')?.checked ? 'BOLSA' : g('al-temp'), sin_bolsa: !document.getElementById('al-bolsa')?.checked,
     descuento_pct: g('al-dto'), imagen: g('al-img'), grupo: g('al-grupo'),
     categoria: catSel === '__nueva__' ? g('al-cat-nueva') : catSel, clasificacion: g('al-cla'), origen: g('al-origen'), material: g('al-mat'),
@@ -2229,10 +2285,10 @@ function pintarFormPrecios() {
     const reglas = prOpcionesRegla();
     if (!reglas) PR.regla = '';
     el.innerHTML = `<div class="pr-form">
-      <label><span data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que tildes «con discontinuados»).">Proveedor</span><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''}>${esc(p.nombre || p.codigo)} (${esc(p.codigo)})</option>`).join('')}</select></label>
+      <label><span data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «con discontinuados»).">Proveedor</span><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''}>${esc(p.nombre || p.codigo)} (${esc(p.codigo)})</option>`).join('')}</select></label>
       <label><span data-ayuda="Cuánto cambian los precios: 8 = suben 8 %, -5 = bajan 5 %. Se aplica a las listas que tildes al lado. Después se puede cambiar el % de cada artículo en la tabla.">Modificación %</span><input id="pr-pct" inputmode="decimal" placeholder="8 · o -5" value="${PR.pct == null ? '' : esc(String(PR.pct).replace('.', ','))}" style="min-width:90px;width:100px" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
       <div class="pr-campos"><span class="mini" data-ayuda="Tildá las listas que cambian. «Compra → costo»: el % va a la lista de compra (precio contado) y el costo se calcula: compra menos el descuento del proveedor. «Venta»: la venta cambia el mismo % (la regla no se usa). Si no tildás «Venta», la venta sale de la regla de abajo (con el costo nuevo), o no se toca si elegís «Sin regla». Se puede tildar solo «Venta» (cambia solo el precio de venta) o solo «Compra → costo».">Aplicar el % a:</span> ${campos.map(c => `<button type="button" class="fchip${PR.campos.includes(c) ? ' on' : ''}" data-c="${c}" onclick="campoPrecio('${c}')">${PR_CHIP[c]}</button>`).join(' ')}</div>
-      <label class="pr-chk"><input type="checkbox" id="pr-disc"${PR.disc ? ' checked' : ''}> con discontinuados</label>
+      <label class="pr-chk sw-fila"><input type="checkbox" class="sw" id="pr-disc"${PR.disc ? ' checked' : ''}> con discontinuados</label>
     </div>
     <div class="pr-form"><div class="pr-venta">
       <span class="pr-venta-tit">Precio de venta</span>
@@ -2937,7 +2993,7 @@ function editarRegla(id) {
   RG.edit = { id: id || null, base: r.base || 'costo', tramos: (r.tramos || [{ desde: 0, mult: 3 }]).map(t => ({ desde: Number(t.desde) || 0, mult: Number(t.mult) })) };
   const grupos = [...new Set((v.arbol || []).map(x => x.grupo))];
   const provSel = String(r.proveedor_codigo || '').trim().toUpperCase();
-  el.innerHTML = `<div class="pr-form" style="border-top:1px solid var(--border);padding-top:10px">
+  el.innerHTML = `<div class="pr-form">
     <label style="flex:1;min-width:220px">Nombre<input id="rg-nombre" maxlength="80" value="${esc(r.nombre || '')}" placeholder="Ej.: Vajilla de FGR × 2,8"></label>
     <label>Proveedor<select id="rg-prov"><option value="">— todos —</option>${(v.proveedores || []).map(p => `<option value="${esc(p.codigo)}"${String(p.codigo).trim().toUpperCase() === provSel ? ' selected' : ''}>${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
     <label>Nivel 1<select id="rg-grupo" onchange="rgGrupo()"><option value="">— todos —</option>${grupos.map(g => `<option value="${esc(g)}"${g === r.grupo ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
@@ -2947,7 +3003,7 @@ function editarRegla(id) {
     <div id="rg-tramos" style="flex-basis:100%"></div>
     <label>Redondear para arriba a<select id="rg-red">${[1, 10, 100, 500, 1000, 5000, 10000].map(u => `<option value="${u}"${u === Number(r.redondeo || 1000) ? ' selected' : ''}>${redTxt(u)}</option>`).join('')}</select></label>
     <label style="flex:1;min-width:220px">Notas<input id="rg-notas" maxlength="300" value="${esc(r.notas || '')}" placeholder="por qué existe esta regla"></label>
-    <label class="pr-chk"><input type="checkbox" id="rg-activa"${r.activa !== false ? ' checked' : ''}> activa</label>
+    <label class="pr-chk sw-fila"><input type="checkbox" class="sw" id="rg-activa"${r.activa !== false ? ' checked' : ''}> activa</label>
     <button class="pill-pri" onclick="guardarRegla()">💾 Guardar</button><button class="pill-no" onclick="RG.edit=null; document.getElementById('rg-form').innerHTML=''">Cancelar</button>
   </div>`;
   rgGrupo(r.categoria);
@@ -2996,7 +3052,7 @@ async function guardarRegla() {
 }
 async function borrarRegla(id) {
   const r = (RG.datos?.reglas || []).find(x => x.id === id); if (!r) return;
-  if (!confirm(`¿Borrar la regla «${r.nombre}»?\n\nNo cambia ningún precio: solo deja de sugerir con ella. Si es por un tiempo, mejor destildá «activa».`)) return;
+  if (!confirm(`¿Borrar la regla «${r.nombre}»?\n\nNo cambia ningún precio: solo deja de sugerir con ella. Si es por un tiempo, mejor apagá «activa».`)) return;
   const reg = await registrarQuien('productos.precio', { accion: 'borrar regla de precio', regla: r.nombre });
   if (!reg) return;
   const { error } = await reg.db.rpc('productos_regla_borrar', { p_id: id });
@@ -3078,8 +3134,8 @@ function pintarSugeridoAlta() {
     <button type="button" class="pill-pri" onclick="document.getElementById('al-venta').value='${prEnInput(val, 'venta')}'">usar</button></div>`;
 }
 </script>
-<script src="juegos.js?v=7"></script>
-<script src="manual.js?v=42"></script>
+<script src="juegos.js?v=8"></script>
+<script src="manual.js?v=43"></script>
 <script src="adorno-tablas.js?v=fc267a1d"></script>
 </body>
 </html>

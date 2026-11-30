@@ -181,31 +181,31 @@ function cerrarEditorJuego() { document.getElementById('jg-overlay')?.remove(); 
 
 function _jgePintar() {
   const ov = document.getElementById('jg-overlay'); if (!ov || !JGE) return;
-  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:620px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)">
-    <div style="background:#7c3aed;color:#fff;padding:13px 17px;border-radius:14px 14px 0 0;display:flex;align-items:center;gap:10px">
-      <b style="flex:1">🧩 ${JGE.nuevo ? 'Nuevo juego' : 'Receta de ' + esc(JGE.juego)}</b>
-      <button onclick="cerrarEditorJuego()" style="background:rgba(255,255,255,.18);border:none;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer">✕</button>
+  // (29-nov-2026, JP eligió la «Opción 1 · Secciones de color» para todos los formularios: clases fm-* de index.html)
+  ov.innerHTML = `<div style="background:#fff;border-radius:22px;max-width:620px;width:100%;box-shadow:0 20px 50px rgba(15,23,42,.35)">
+    <div class="fm-cab">
+      <h3>🧩 ${JGE.nuevo ? 'Nuevo juego' : 'Receta de ' + esc(JGE.juego)}</h3>
+      <button class="fm-x" onclick="cerrarEditorJuego()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button>
     </div>
-    <div style="padding:15px 17px">
-      <label class="mini" style="display:block;margin-bottom:10px">SKU del juego (el que factura el proveedor)
-        <input id="jge-juego" value="${esc(JGE.juego)}" ${JGE.nuevo ? '' : 'readonly'} style="display:block;width:100%;margin-top:4px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;text-transform:uppercase${JGE.nuevo ? '' : ';background:#f1f5f9'}"
-          oninput="JGE.juego=this.value.toUpperCase()"></label>
-      <p class="mini" style="margin-bottom:8px">El juego en sí queda como la pieza principal (sigue entrando al stock con su SKU).
+    <div class="fm-cuerpo"><div class="fm-sec">
+      <label class="jg-lab">SKU del juego (el que factura el proveedor)
+        <input id="jge-juego" class="jg-in" value="${esc(JGE.juego)}" ${JGE.nuevo ? '' : 'readonly'} oninput="JGE.juego=this.value.toUpperCase()"></label>
+      <p class="fm-nota" style="margin:0 0 10px">El juego en sí queda como la pieza principal (sigue entrando al stock con su SKU).
         Cargá acá las <b>otras piezas</b> que salen de cada juego, y cuántas.</p>
-      <table><thead><tr><th>SKU de la pieza</th><th class="num" style="width:90px">Cantidad</th><th></th></tr></thead>
+      <table><thead><tr><th>SKU de la pieza</th><th class="num" style="width:110px">Cantidad</th><th></th></tr></thead>
       <tbody>${JGE.piezas.map((p, i) => `<tr>
-        <td><input value="${esc(p.sku || '')}" placeholder="ej. SREDOCH" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;text-transform:uppercase"
+        <td><input class="jg-in" value="${esc(p.sku || '')}" placeholder="ej. SREDOCH" style="width:100%"
           oninput="JGE.piezas[${i}].sku=this.value.toUpperCase()">${p.descripcion ? `<div class="mini">${esc(p.descripcion)}</div>` : ''}</td>
-        <td class="num"><input type="number" min="1" step="1" value="${p.cantidad || 1}" style="width:75px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;text-align:right"
+        <td class="num"><input class="jg-in" type="number" min="1" step="1" value="${p.cantidad || 1}" style="width:90px;text-align:right"
           oninput="JGE.piezas[${i}].cantidad=this.value"></td>
-        <td><button class="act gh" style="font-size:12px;padding:3px 8px" onclick="JGE.piezas.splice(${i},1);_jgePintar()">✕</button></td>
+        <td><button class="act gh" style="font-size:12px;padding:3px 10px" title="Quitar esta pieza" onclick="JGE.piezas.splice(${i},1);_jgePintar()">✕</button></td>
       </tr>`).join('')}</tbody></table>
-      <button class="act gh" style="font-size:12.5px;padding:5px 10px;margin-top:7px" onclick="JGE.piezas.push({sku:'',cantidad:1});_jgePintar()">＋ Agregar pieza</button>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 17px;border-top:1px solid var(--bd)">
-      <button class="act gh" onclick="cerrarEditorJuego()">Cancelar</button>
+      <button class="act gh" style="font-size:12.5px;margin-top:9px" onclick="JGE.piezas.push({sku:'',cantidad:1});_jgePintar()">＋ Agregar pieza</button>
+    </div></div>
+    <div class="fm-pie"><div class="al-acc" style="justify-content:flex-end">
+      <button class="btn" onclick="cerrarEditorJuego()">Cancelar</button>
       <button class="act" onclick="guardarJuego()">💾 Guardar y confirmar</button>
-    </div>
+    </div></div>
   </div>`;
 }
 
