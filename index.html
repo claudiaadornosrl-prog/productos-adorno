@@ -593,6 +593,7 @@ table th.stk-th, table td.stk-td { text-align: left !important; white-space: now
 td.adic-td { min-width: 190px; max-width: 320px; }
 .adic2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; line-height: 1.3; }
 .adic1 { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.precio-td { white-space: nowrap; min-width: 92px; }
 .thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
@@ -1597,7 +1598,9 @@ function tablaProductos(lista) {
         </div>
       </div></div>`; }).join('')}</div>`;
   const compacta = PROD.vista === 'tabla';
-  return `<div style="overflow-x:auto"><table class="${compacta ? 'compacta' : ''}">
+  // (30-nov, JP: «que los precios no salgan cortados») clave propia por vista: los anchos guardados eran de cuando la tabla
+  // tenía otras columnas y dejaban angosta la del precio; con clave nueva arranca con anchos automáticos
+  return `<div style="overflow-x:auto"><table class="${compacta ? 'compacta' : ''}" data-tt-clave="productos-articulos-${compacta ? 'tabla' : 'lista'}-v2">
     <thead><tr>${compacta ? '' : '<th></th>'}${_thOrd('sku', 'SKU')}${_thOrd('descripcion', 'Descripción')}${_thOrd('adicional', 'Desc. adicional')}${_thOrd('proveedor', 'Proveedor')}${_thOrd('nivel1', 'Nivel 1')}${_thOrd('nivel2', 'Nivel 2')}${_thOrd('nivel3', 'Nivel 3')}
       ${_thOrd('stock', `<span class="stk-tit">Stock</span><span class="stk3 stk3-t">${PROD_LOC.map(([k, n]) => `<i title="${n}">${n[0]}</i>`).join('')}</span>`, 'num stk-th')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
     <tbody>${lista.map(p => `<tr class="clic${p.discontinuado ? ' dim' : ''}${conPedido(p) ? ' ped' : ''}" onclick="abrirFicha('${esc(p.sku)}')">
@@ -1608,7 +1611,7 @@ function tablaProductos(lista) {
       <td class="mini ${compacta ? 'rec prov' : ''}" title="${compacta ? esc(p.proveedor || '') : ''}">${esc(p.proveedor || '—')}</td>
       <td class="mini">${esc(p.grupo || '—')}</td><td class="mini">${esc(p.categoria || '—')}</td><td class="mini">${esc(p.clasificacion || '—')}</td>
       <td class="num stk-td" data-valor="${stkEstado(stkTotal(p))}" data-orden="${stkTotal(p)}" title="${PROD_LOC.map(([k, n]) => n + ': ' + (p['stock_' + k] == null ? '—' : _n(p['stock_' + k]))).join(' · ')} · total ${_n(stkTotal(p))}"><span class="stk3">${PROD_LOC.map(([k]) => `<i>${stk(p['stock_' + k])}</i>`).join('')}</span></td>
-      <td class="num">${plata(precioDe(p))}</td>
+      <td class="num precio-td">${plata(precioDe(p))}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
 
