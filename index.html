@@ -1709,7 +1709,7 @@ function pintarFicha() {
           : !maestro && f.catalogo && veo('productos.altas_cargar') ? `<button onclick="corregirDesdeFicha()" title="Corregir categoría, origen o material: arma un renglón de modificación para el CSV del importador del Dragonfish">✏️ Corregir</button>` : ''}
         ${cambiaPrecio ? `<button onclick="editarPreciosFicha(); document.getElementById('fc-precios')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" title="Cambiar el precio de venta (los tres locales)${verCosto ? ', el costo o la compra' : ''}">💲 Precio</button>` : ''}
         ${edita ? `<button class="pill-foto" onclick="elegirFoto()" title="Subir una foto nueva: desde la compu, o sacándola con el celular">📷 ${f.foto ? 'Cambiar foto' : 'Subir foto'}</button>` : ''}
-        ${edita ? `<button onclick="bajaArticulo(${disc ? 'false' : 'true'})" title="${disc ? 'Vuelve a estar activo en los tres locales' : 'Queda discontinuado en los tres locales (no se borra nada)'}">${disc ? '↩ Reactivar' : '⛔ Dar de baja'}</button>` : ''}
+        ${edita ? `<button onclick="bajaArticulo(${disc ? 'false' : 'true'})" title="${disc ? 'Vuelve a estar activo en los tres locales' : 'Discontinuar: no vuelve a entrar ni se pide más, pero se sigue vendiendo lo que quede en los locales (no se borra nada)'}">${disc ? '↩ Reactivar' : '⛔ Discontinuar'}</button>` : ''}
       </div>
       ${!maestro ? '<div class="fc-nota">Hasta el 1-ene los datos y los precios se cargan en el Dragonfish.</div>' : ''}
     </aside>
@@ -2225,14 +2225,14 @@ async function bajaArticulo(baja) {
   const f = PROD.ficha; if (!f) return;
   let motivo = null;
   if (baja) {
-    motivo = prompt(`¿Dar de baja ${f.sku}?\n\nQueda discontinuado en los tres locales (no se borra: se puede reactivar). Motivo (opcional):`, '');
+    motivo = prompt(`¿Discontinuar ${f.sku}?\n\nNo vuelve a entrar ni se pide más. Lo que quede en los locales se sigue vendiendo. No se borra nada y se puede reactivar. Motivo (opcional):`, '');
     if (motivo === null) return;
   } else if (!confirm(`¿Reactivar ${f.sku}? Vuelve a estar activo en los tres locales.`)) return;
-  const reg = await registrarQuien('productos.editar', { accion: baja ? 'dar de baja' : 'reactivar', sku: f.sku, motivo: motivo || null });
+  const reg = await registrarQuien('productos.editar', { accion: baja ? 'discontinuar' : 'reactivar', sku: f.sku, motivo: motivo || null });
   if (!reg) return;
   const { error } = await reg.db.rpc('productos_baja', { p_sku: f.sku, p_baja: !!baja, p_motivo: motivo || null, p_registro: reg.id || null });
   if (error) return avisoError(error);
-  toast(baja ? `⛔ ${f.sku} dado de baja` : `↩ ${f.sku} reactivado`, 'success');
+  toast(baja ? `⛔ ${f.sku} discontinuado` : `↩ ${f.sku} reactivado`, 'success');
   abrirFicha(f.sku);
 }
 
@@ -2293,7 +2293,7 @@ const CAMPO_TXT = { alta: 'Alta', descripcion: 'Descripción', descripcion_adici
 const fechaHora = d => d ? new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
 function valorCambio(campo, v) {
   if (v == null || v === '') return '—';
-  if (campo === 'discontinuado') { const [b, ...m] = String(v).split(' · '); return (b === 'true' ? 'dado de baja' : 'activo') + (m.length ? ' · ' + esc(m.join(' · ')) : ''); }
+  if (campo === 'discontinuado') { const [b, ...m] = String(v).split(' · '); return (b === 'true' ? 'discontinuado' : 'activo') + (m.length ? ' · ' + esc(m.join(' · ')) : ''); }
   if (['precio_venta', 'costo', 'compra'].includes(campo)) return plata2(Number(v));
   if (campo === 'costo_usd') return usd(Number(v));
   if (campo === 'foto') return /^https:\/\//.test(String(v)) ? `<a href="${esc(v)}" target="_blank" rel="noopener" title="Ver la foto"><img src="${esc(v)}" alt="" loading="lazy" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;vertical-align:middle"></a>` : esc(v);
@@ -3714,7 +3714,7 @@ async function crearVarios() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=61"></script>
+<script src="manual.js?v=62"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
