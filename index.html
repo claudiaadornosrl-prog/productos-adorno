@@ -576,9 +576,11 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .pr-jg { border: 1px solid #c4b5fd; background: #f5f3ff; color: #5b21b6; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; margin-left: 4px; }
 .pr-jg:hover { background: #ede9fe; }
 /* (30-nov, JP) lista de artículos: un solo «Stock» con tres subcolumnas (Alcorta · Unicenter · Oficina) */
-.stk3 { display: inline-grid; grid-template-columns: repeat(3, 38px); justify-items: end; align-items: center; }
-.stk3 i { font-style: normal; } .stk3-t { display: grid; margin-top: 2px; font-size: 11px; opacity: .8; }
-th.stk-th { white-space: nowrap; }
+.stk3 { display: inline-grid; grid-template-columns: repeat(3, 44px); justify-items: center; align-items: center; }
+.stk3 i { font-style: normal; } .stk3-t { display: grid; margin-top: 3px; font-size: 12px; font-weight: 700; }
+/* el título y los números van en el mismo bloque de 3 × 44 px, pegado a la izquierda de la celda: así A · U · O caen justo arriba de su número */
+table th.stk-th, table td.stk-td { text-align: left !important; white-space: nowrap; }
+.stk-tit { display: block; width: 132px; text-align: center; }
 /* (30-nov, JP: «estos recuadros pasarlos a formato pastilla») la barra de Artículos: buscador, listas y botones de vista */
 .filters { border-radius: 28px; padding: 9px 12px; gap: 8px; }
 #content-buscar .filters select, #content-buscar .filters input { border: 1.5px solid #94a3b8; border-radius: 999px; padding: 0 14px; height: 38px; box-sizing: border-box; color: var(--text); }
@@ -1591,7 +1593,7 @@ function tablaProductos(lista) {
   const compacta = PROD.vista === 'tabla';
   return `<div style="overflow-x:auto"><table class="${compacta ? 'compacta' : ''}">
     <thead><tr>${compacta ? '' : '<th></th>'}${_thOrd('sku', 'SKU')}${_thOrd('descripcion', 'Descripción')}${_thOrd('proveedor', 'Proveedor')}${_thOrd('nivel1', 'Nivel 1')}${_thOrd('nivel2', 'Nivel 2')}${_thOrd('nivel3', 'Nivel 3')}
-      ${_thOrd('stock', `Stock<span class="stk3 stk3-t">${PROD_LOC.map(([k, n]) => `<i title="${n}">${n[0]}</i>`).join('')}</span>`, 'num stk-th')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
+      ${_thOrd('stock', `<span class="stk-tit">Stock</span><span class="stk3 stk3-t">${PROD_LOC.map(([k, n]) => `<i title="${n}">${n[0]}</i>`).join('')}</span>`, 'num stk-th')}${_thOrd('precio', _tituloPrecio(), 'num')}</tr></thead>
     <tbody>${lista.map(p => `<tr class="clic${p.discontinuado ? ' dim' : ''}${conPedido(p) ? ' ped' : ''}" onclick="abrirFicha('${esc(p.sku)}')">
       ${compacta ? '' : `<td>${p.foto ? `<img class="thumb" loading="lazy" src="${esc(p.foto)}">` : '<div class="thumb vacia">🖼</div>'}</td>`}
       <td><b>${esc(p.sku)}</b></td>
