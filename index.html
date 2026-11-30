@@ -602,6 +602,9 @@ td.precio-td { white-space: nowrap; min-width: 92px; }
 .vr-tabla select.vr-sel[data-k="bolsa"] { min-width: 58px; }
 .vr-tabla input.vr-in[data-k="adic"] { min-width: 210px; text-transform: none; }
 .vr-tabla input.vr-in:disabled { color: #475569; font-weight: 700; background: #f1f5f9; }
+/* la tablita de «Pegar» va dentro de .pr-form: sus casillas son celdas, no pastillas */
+.pr-form .vr-tabla input.vr-in { border: 0 !important; border-radius: 0 !important; padding: 7px 8px !important; min-width: 120px; box-shadow: none; background: transparent; font-size: 13px !important; }
+.pr-form .vr-tabla input.vr-in:focus { box-shadow: inset 0 0 0 2px var(--primary) !important; }
 .thumb.vacia { display: flex; align-items: center; justify-content: center; font-size: 18px; color: #cbd5e1; background: var(--gray-light); }
 #ov .box { max-width: 960px; }
 .ib { border: none; background: transparent; border-radius: 8px; padding: 6px; cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-family: inherit; }
@@ -2500,7 +2503,7 @@ async function abrirPrecios() {
     + 'modificación queda en 🕘 Bitácora.'
     + (PROD.maestro === 'productos' ? '' : '\n\nHasta el 1-ene los precios se cambian en el Dragonfish: acá se arma la tabla y se baja a Excel con 📥 (queda anotado en la bitácora); solo se graban los códigos de prueba (ZZPRUEBA…).');
   if (!RG.datos && (prVeCosto() || veo('productos.precio'))) await cargarReglas();
-  if (!document.getElementById('pr-prov') && !document.getElementById('pr-texto')) pintarFormPrecios();
+  if (!document.getElementById('pr-prov') && !document.getElementById('pg-cuerpo')) pintarFormPrecios();
   pintarPanelReglas();
 }
 function modoPrecios(m) {
@@ -2568,11 +2571,15 @@ function pintarFormPrecios() {
     <div class="mini" id="pr-ult"></div>`;
     prChipVenta();
   } else if (PR.modo === 'pegar') {
+    // (30-nov-2026, JP: «hacelo en formato de tabla … primera columna SKU, segunda compra, tercera costo y cuarta venta, para
+    // que las chicas sepan cuál es el formato») una tablita con las columnas fijas; se escribe o se pega desde Excel
+    if (!PG.filas.length) PG.filas = Array.from({ length: 6 }, pgVacia);
     el.innerHTML = `<div class="pr-form col">
-      <span class="mini" style="align-self:flex-start" data-ayuda="Con títulos se reconocen CODIGO (o SKU), VENTA (o PRECIO)${prVeCosto() ? ', COSTO, COMPRA y COSTO_USD (o USD)' : ''}, en cualquier orden; sin títulos, el código y después los precios en ese orden. Sirve el archivo que baja 📥 de esta misma pestaña.">Códigos y precios, copiados de Excel</span>
-      <textarea id="pr-texto" rows="7" placeholder="Copiá de Excel la columna del código y las de los precios, con la fila de títulos, y pegalas acá. Por ejemplo:&#10;CODIGO&#9;VENTA&#10;044010&#9;15000&#10;121212&#9;22500"></textarea>
-      <div><button class="pill-pri" onclick="armarPegado()">Ver cómo queda</button></div>
+      <span class="mini" style="align-self:flex-start" data-ayuda="Escribí un artículo por renglón, o copiá las columnas de Excel y pegalas con Ctrl+V en la primera casilla: van en este orden, ${pgCols().map(c => c[1]).join(', ')}. Si la primera fila pegada son los títulos, se saltea sola. Podés dejar columnas vacías: se cambia solo lo que cargues.${prVeCosto() ? ' Si cargás la compra y no el costo, el costo se calcula solo (compra menos el descuento del proveedor).' : ''} Entiende $ 12.500, 12500 y 1.234,50.">Códigos y precios: escribilos o pegalos desde Excel</span>
+      <div class="vr-caja" style="max-height:46vh;align-self:flex-start;min-width:min(100%, 620px)"><table class="vr-tabla" data-tt="no"><thead><tr><th></th>${pgCols().map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody id="pg-cuerpo"></tbody></table></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="pill-pri" onclick="armarPegado()">Ver cómo queda</button><button class="pill-no" onclick="PG.filas = []; pintarFormPrecios()">Vaciar</button><span class="mini" id="pg-cuenta"></span></div>
     </div>`;
+    pgPintar();
   } else {
     el.innerHTML = '';
   }
@@ -2941,8 +2948,42 @@ function parsearPegado(txt) {
   if (out.length > 6000) return { error: 'Son demasiados (máximo 6.000 por vez).' };
   return { filas: out, campos: ['venta', 'costo', 'compra', 'costo_usd'].filter(k => campos.has(k)) };
 }
+// la tablita de «Pegar»: Código · Compra · Costo · Venta (sin permiso de costo, solo Código · Venta)
+const PG = { filas: [] };
+const pgCols = () => prVeCosto() ? [['sku', 'Código'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']] : [['sku', 'Código'], ['venta', 'Venta']];
+const pgVacia = () => ({ sku: '', compra: '', costo: '', venta: '' });
+const pgConDatos = f => pgCols().some(([k]) => String(f[k] || '').trim());
+function pgPintar() {
+  const tb = document.getElementById('pg-cuerpo'); if (!tb) return;
+  if (!PG.filas.length || pgConDatos(PG.filas[PG.filas.length - 1])) PG.filas.push(pgVacia());   // siempre queda un renglón libre
+  tb.innerHTML = PG.filas.map((f, i) => `<tr><td class="vr-n">${i + 1}</td>${pgCols().map(([k]) => `<td><input class="vr-in" data-i="${i}" data-k="${k}" value="${esc(f[k] || '')}" ${k === 'sku' ? '' : 'inputmode="decimal" style="text-align:right"'} oninput="pgEscribir(this)" onpaste="pgPegar(event, this)"></td>`).join('')}</tr>`).join('');
+  pgCuenta();
+}
+function pgCuenta() { const n = PG.filas.filter(pgConDatos).length, el = document.getElementById('pg-cuenta'); if (el) el.textContent = n ? `${n} ${n === 1 ? 'renglón' : 'renglones'}` : ''; }
+function pgEscribir(inp) {
+  const i = +inp.dataset.i, k = inp.dataset.k, f = PG.filas[i]; if (!f) return;
+  f[k] = inp.value;
+  if (i === PG.filas.length - 1 && pgConDatos(f)) { const pos = inp.selectionStart; pgPintar(); const n = document.querySelector(`#pg-cuerpo input[data-i="${i}"][data-k="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } return; }
+  pgCuenta();
+}
+function pgPegar(ev, inp) {
+  const txt = (ev.clipboardData || window.clipboardData)?.getData('text') || '';
+  if (!/[\t\n]/.test(txt)) return;   // un solo valor: pega normal
+  ev.preventDefault();
+  const lineas = txt.replace(/\r/g, '').split('\n').filter((l, n, a) => l.trim() !== '' || n < a.length - 1);
+  const cols = pgCols(), i0 = +inp.dataset.i, k0 = cols.findIndex(c => c[0] === inp.dataset.k);
+  const salto = /^(codigo|código|sku|articulo|artículo)$/i.test((lineas[0] || '').split('\t')[0].trim()) ? 1 : 0;   // la fila de títulos
+  lineas.slice(salto).forEach((l, n) => { const i = i0 + n; while (PG.filas.length <= i) PG.filas.push(pgVacia());
+    l.split('\t').forEach((val, c) => { const col = cols[k0 + c]; if (col) PG.filas[i][col[0]] = val.trim(); }); });
+  pgPintar();
+}
+// lo cargado en la tablita, como el texto con títulos que entiende parsearPegado
+function pgTexto() {
+  const cols = pgCols(), T = { sku: 'CODIGO', compra: 'COMPRA', costo: 'COSTO', venta: 'VENTA' };
+  return [cols.map(c => T[c[0]]).join('\t')].concat(PG.filas.filter(f => String(f.sku || '').trim()).map(f => cols.map(c => String(f[c[0]] || '').trim()).join('\t'))).join('\n');
+}
 async function armarPegado() {
-  const r = parsearPegado(document.getElementById('pr-texto').value);
+  const r = parsearPegado(pgTexto());
   if (r.error) return toast(r.error, 'error');
   let campos = r.campos;
   if (!prVeCosto() && campos.some(c => c !== 'venta')) { toast('Costo, compra y costo en dólares no se tocan: tu perfil no ve el costo.', 'error'); campos = campos.filter(c => c === 'venta'); }
@@ -2951,12 +2992,12 @@ async function armarPegado() {
   try {
     const act = await preciosActuales(r.filas.map(x => x.sku));
     // (27-nov) si se pegó la compra y no el costo, el costo se calcula: compra − descuento del proveedor
-    const derivar = prVeCosto() && campos.includes('compra') && !campos.includes('costo');
+    const derivar = prVeCosto() && campos.includes('compra');   // (30-nov) renglón por renglón: el que trae compra y no costo, lo calcula
     PR.camposTabla = PR_ORDEN.filter(c => campos.includes(c) || (derivar && c === 'costo')); PR.prov = null; PR.firmaExcel = null;
     PR.filas = r.filas.map(x => { const a = act[x.sku], f = prNuevaFila(x.sku, { desc: a?.desc, disc: !!a?.disc, act: a || {}, repetido: x.repetido, dto: a?.dto ?? null, bolsa: !!a?.bolsa,
         error: !a ? 'no existe ese código' : x.malo ? 'precio que no se entiende' : null });
       for (const c of campos) f.nuevo[c] = x.vals[c] === undefined ? null : x.vals[c] == null || isNaN(x.vals[c]) ? NaN : prRed(x.vals[c], c);
-      if (derivar) { f.costoDerivado = true; if (!Number.isNaN(f.nuevo.compra)) prCostoDeCompra(f); }
+      if (derivar && x.vals.costo === undefined && x.vals.compra !== undefined) { f.costoDerivado = true; if (!Number.isNaN(f.nuevo.compra)) prCostoDeCompra(f); }
       return f; });
     prDescOculta();
     pintarTablaPrecios();
@@ -3839,7 +3880,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=67"></script>
+<script src="manual.js?v=68"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
