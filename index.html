@@ -1565,7 +1565,7 @@ const catCorta = p => { const c = [p.grupo, p.categoria, p.clasificacion].filter
 // columnas, y un solo «Stock» con A · U · O adentro (se ordena y se filtra por el total de los tres)
 const stkTotal = p => PROD_LOC.reduce((a, [k]) => a + (Number(p['stock_' + k]) || 0), 0);
 const _thOrd = (col, tx, cls) => { const on = PROD.orden.col === col; return `<th class="ord ${cls || ''}" onclick="ordenarLista('${col}')" title="Ordenar por ${tx.replace(/<[^>]+>/g, ' ').trim()}">${tx}${on ? `<span class="flecha">${PROD.orden.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`; };
-const _tituloPrecio = () => ({ PRECIO: 'Precio venta', COSTO: 'Precio costo', COMPRA: 'Precio compra' })[PROD.listaPrecio] || ('Lista ' + esc(PROD.listaPrecio));
+const _tituloPrecio = () => ({ PRECIO: 'Venta', COSTO: 'Costo', COMPRA: 'Compra' })[PROD.listaPrecio] || ('Lista ' + esc(PROD.listaPrecio));
 // (28-nov-2026, JP vía el Hub: separar las columnas con varios datos adentro; «poder ocultar cada local por separado» y que
 // el filtro de stock sea por estado: sin stock, stock negativo o con stock) una columna por local, igual que el catálogo de
 // Pedidos de Compras: el embudito filtra por estado (data-valor) y ordena por cantidad (data-orden); cada local se oculta
