@@ -4032,10 +4032,142 @@ function selBarra() {
   const n = PROD.sel.size; b.style.display = n ? '' : 'none';
   if (n) b.innerHTML = `<b>${n}</b> tildado${n === 1 ? '' : 's'} <button class="pill-pri" onclick="abrirVarios([...PROD.sel])">✏️ Completar ${n}</button> ${veo('productos.editar') ? `<select class="etq-sel" onchange="etiquetaTildados(this)" title="${esc(ETQ_NOTA)}"><option value="">🏷 Etiqueta…</option>${etqOps('')}</select> ` : ''}<button class="pill-no" onclick="PROD.sel.clear(); pintarLista(); selBarra()">Destildar</button>`;
 }
+// ───────────── Precargas de Clodi (1-dic-2026, JP: «que Clodi le arme todo … que le pregunte por los redondeos») ─────────────
+// Guía común: _shared/ACCIONES_CLODI.md. Clodi PREPARA; la persona revisa y graba con el botón del módulo (precios) o con
+// «Enviar» de la tarjeta (etiqueta). Nada de borrar, discontinuar ni aprobar.
+const _clEspera = async (ok, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (ok()) return true; await new Promise(r => setTimeout(r, 120)); } return false; };
+const _clNorm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+function _clProveedor(txt) {   // por código o por nombre: el exacto, o el único que lo contiene
+  const ps = (ALTA.vocab || {}).proveedores || [], n = _clNorm(txt); if (!n) return { error: 'falta decir de qué proveedor' };
+  let m = ps.filter(p => _clNorm(p.codigo) === n || _clNorm(p.nombre) === n);
+  if (!m.length) m = ps.filter(p => _clNorm(p.nombre).includes(n));
+  if (!m.length) { const pal = n.split(' '); m = ps.filter(p => pal.every(w => _clNorm(p.nombre).includes(w))); }
+  if (!m.length) return { error: `no encuentro un proveedor que se llame «${txt}»` };
+  if (m.length > 1) return { error: `hay ${m.length} proveedores parecidos a «${txt}» (${m.slice(0, 5).map(p => p.nombre || p.codigo).join(', ')}${m.length > 5 ? '…' : ''}): decime cuál` };
+  return { prov: m[0] };
+}
+const _clSkus = l => [...new Set((Array.isArray(l) ? l : String(l || '').split(/[,;\s]+/)).map(s => String(s || '').trim().toUpperCase()).filter(Boolean))];
+let _clEtq = null;
+const _clEtqTxt = t => String(ETQ[t] || t).replace(/^\S+\s/, '');   // sin el dibujito: Clodi también lo lee en voz alta
+window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
+  nombre: 'cargar_modificacion_precios',
+  descripcion: 'Prepara en la pestaña Precios una modificación por porcentaje de TODOS los artículos de un proveedor (por ejemplo «FGR aumentó 5 % la lista de compra»): elige el proveedor, el %, a qué listas se aplica y el redondeo, y arma la tabla con el precio de hoy y el nuevo de cada artículo. NO graba nada: la persona revisa la tabla, corrige o destilda lo que haga falta y graba ella con el botón «Grabar» (o baja el Excel). '
+    + 'Antes de usarla preguntá lo que la persona no haya dicho: el proveedor, el porcentaje, si el aumento es de la lista de COMPRA (lo habitual: el costo se recalcula solo con el descuento del proveedor y el precio de venta sale de la regla de cada artículo) o también/solo del precio de VENTA (la venta cambia ese mismo %), y a cuánto se redondea el precio de venta. Para precios sueltos de pocos artículos no sirve: eso se carga en Precios → Pegar.',
+  parametros: { type: 'object', properties: {
+      proveedor: { type: 'string', description: 'Nombre o código del proveedor, como lo dijo la persona' },
+      porcentaje: { type: 'number', description: 'El % de la modificación: 5 = suben 5 %, -3 = bajan 3 %' },
+      aplica_a: { type: 'array', items: { type: 'string', enum: ['compra', 'venta'] }, description: 'A qué listas se aplica el %. Solo «compra» (lo habitual): cambia la compra, el costo se recalcula y la venta sale de la regla. Con «venta»: el precio de venta cambia ese mismo %. Si no se dice, va compra.' },
+      redondeo: { type: 'integer', enum: [0, 100, 500, 1000, 5000, 10000], description: 'A qué múltiplo se redondea el precio de venta nuevo, en pesos. 0 = el redondeo que tenga cada regla.' },
+      redondeo_para_abajo: { type: 'boolean', description: 'true si se redondea para abajo; lo normal es para arriba' },
+      con_discontinuados: { type: 'boolean', description: 'true para incluir también los artículos discontinuados' },
+      rige_desde: { type: 'string', description: 'Opcional: desde cuándo rige el precio de VENTA nuevo, formato AAAA-MM-DDTHH:MM (hora de Buenos Aires). Vacío = al grabar.' } },
+    required: ['proveedor', 'porcentaje'] },
+  disponible: () => veo('productos.precio'),
+  async preparar(p) {
+    const pct = Number(p.porcentaje);
+    if (!isFinite(pct) || pct === 0) return { ok: false, error: 'falta el porcentaje (por ejemplo 5 para subir 5 %)' };
+    if (pct <= -90 || pct > 300) return { ok: false, error: 'ese porcentaje no parece correcto' };
+    const red = Number(p.redondeo) || 0;
+    if (!REDONDEOS.includes(red)) return { ok: false, error: 'el redondeo puede ser a 100, 500, 1.000, 5.000 o 10.000' };
+    if (p.rige_desde && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(p.rige_desde)) return { ok: false, error: 'no entendí desde cuándo rige' };
+    if (p.rige_desde && p.rige_desde < prAhoraLocal()) return { ok: false, error: 'la fecha desde la que rige ya pasó' };
+    if (!(await cargarVocab())) return { ok: false, error: 'no pude cargar los proveedores' };
+    const r = _clProveedor(p.proveedor); if (r.error) return { ok: false, error: r.error };
+    let campos = (Array.isArray(p.aplica_a) && p.aplica_a.length ? p.aplica_a : ['compra']).filter(c => c === 'compra' || c === 'venta');
+    if (!campos.length) campos = ['compra'];
+    if (!prVeCosto()) { if (!campos.includes('venta')) return { ok: false, error: 'tu perfil no ve los costos: solo podés modificar el precio de venta' }; campos = ['venta']; }
+    switchTab('precios');
+    if (!(await _clEspera(() => document.getElementById('content-precios')?.classList.contains('active')))) return { ok: false, error: 'no pude abrir la pestaña Precios (¿tu perfil la tiene habilitada?)' };
+    await abrirPrecios();
+    if (!RG.datos) { try { await cargarReglas(); } catch (_) {} }
+    PR.campos = campos.sort((a, b) => PR_ORDEN.indexOf(a) - PR_ORDEN.indexOf(b)); PR.pct = pct; PR.fijo = null; PR.redondeo = red; PR.redAbajo = !!p.redondeo_para_abajo;
+    PR.regla = null; PR.prov = { codigo: r.prov.codigo, nombre: r.prov.nombre || r.prov.codigo }; PR.disc = !!p.con_discontinuados;
+    if (PR.modo !== 'pct') modoPrecios('pct'); else { prPlegar(false); pintarFormPrecios(); }
+    const sel = document.getElementById('pr-prov');
+    if (!sel || sel.value !== r.prov.codigo) return { ok: false, error: 'no pude elegir el proveedor en Precios' };
+    await armarPct();
+    if (!PR.filas.length) return { ok: false, error: `${PR.prov.nombre} no tiene artículos${PR.disc ? '' : ' activos'}` };
+    if (p.rige_desde) { PR.rige = p.rige_desde; const ri = document.getElementById('pr-rige'); if (ri) ri.value = p.rige_desde; }
+    const cambian = PR.filas.filter(prParaAplicar), ej = cambian[0];
+    const par = (f, c) => f.nuevo[c] != null && !Number.isNaN(f.nuevo[c]) && f.nuevo[c] !== f.act[c] ? `${PR_TXT[c].toLowerCase()} ${plata(f.act[c])} → ${plata(f.nuevo[c])}` : '';
+    const ejTxt = ej ? ` Por ejemplo ${ej.sku}: ${PR.camposTabla.map(c => par(ej, c)).filter(Boolean).join(', ')}.` : '';
+    const sinCambio = PR.filas.length - cambian.length;
+    document.querySelector('#pr-resumen .pill-pri')?.classList.add('asist-resalta');
+    return { ok: true, listo: true, resumen: `Te armé la tabla en Precios: ${PR.prov.nombre}, ${pct > 0 ? '+' : ''}${String(pct).replace('.', ',')} % a ${campos.join(' y ')}${red ? ', venta redondeada a $ ' + red.toLocaleString('es-AR') + (PR.redAbajo ? ' para abajo' : ' para arriba') : ', con el redondeo de cada regla'}. `
+      + `Son ${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'} y cambian ${cambian.length}${sinCambio ? ` (${sinCambio} no cambia${sinCambio === 1 ? '' : 'n'} o le${sinCambio === 1 ? '' : 's'} falta un dato: fijate en la tabla)` : ''}.${ejTxt} `
+      + `No grabé nada: revisá la tabla, corregí o destildá lo que no va, y ${PROD.maestro === 'productos' ? 'tocá «✅ Grabar»' : 'hasta el 1-ene bajala con «📥 Excel» para cargarla en el Dragonfish'}.` };
+  },
+}, {
+  nombre: 'cambiar_etiqueta',
+  descripcion: 'Prepara el cambio del tipo de etiqueta de uno o varios artículos (por su código): «sin» = no se etiqueta, «comun» = la tradicional con QR, «rfid» = etiqueta RFID. La persona lo confirma con Enviar. Sirve para códigos puntuales que la persona nombra; para una tanda grande conviene tildarlos en la lista y usar «🏷 Etiqueta…».',
+  parametros: { type: 'object', properties: {
+      codigos: { type: 'array', items: { type: 'string' }, description: 'Los códigos (SKU) de los artículos, tal como los dijo la persona' },
+      etiqueta: { type: 'string', enum: ['sin', 'comun', 'rfid'], description: 'sin = sin etiqueta · comun = tradicional · rfid = RFID' } },
+    required: ['codigos', 'etiqueta'] },
+  disponible: () => veo('productos.editar'),
+  async preparar(p) {
+    const skus = _clSkus(p.codigos), tipo = String(p.etiqueta || '').toLowerCase();
+    if (!ETQ[tipo]) return { ok: false, error: 'la etiqueta puede ser: sin etiqueta, tradicional o RFID' };
+    if (!skus.length) return { ok: false, error: 'falta el código del artículo' };
+    if (skus.length > 200) return { ok: false, error: 'son muchos códigos: tildalos en la lista y usá «🏷 Etiqueta…»' };
+    const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, etiqueta').in('sku', skus);
+    if (error) return { ok: false, error: errTxt(error) };
+    const hay = new Map((data || []).map(c => [String(c.sku).toUpperCase(), c])), faltan = skus.filter(s => !hay.has(s));
+    if (faltan.length) return { ok: false, error: `no encuentro ${faltan.length === 1 ? 'el código' : 'los códigos'} ${faltan.slice(0, 8).join(', ')}` };
+    const cambian = skus.filter(s => (hay.get(s).etiqueta || 'comun') !== tipo);
+    if (!cambian.length) return { ok: true, listo: true, resumen: `${skus.length === 1 ? skus[0] + ' ya está' : 'Esos ' + skus.length + ' artículos ya están'} en «${_clEtqTxt(tipo)}»: no hay nada para cambiar.` };
+    _clEtq = { skus: cambian, tipo };
+    if (skus.length === 1) { try { switchTab('buscar'); await abrirFicha(skus[0]); document.querySelector('#ov select.etq-sel')?.classList.add('asist-resalta'); } catch (_) {} }
+    const c0 = hay.get(cambian[0]);
+    return { ok: true, resumen: `${cambian.length} artículo${cambian.length === 1 ? '' : 's'} pasa${cambian.length === 1 ? '' : 'n'} a «${_clEtqTxt(tipo)}»: ${cambian.slice(0, 6).join(', ')}${cambian.length > 6 ? '…' : ''} (${c0.sku}: ${c0.descripcion || 'sin descripción'}, hoy ${_clEtqTxt(c0.etiqueta || 'comun').toLowerCase()})${skus.length > cambian.length ? ` · ${skus.length - cambian.length} ya estaba${skus.length - cambian.length === 1 ? '' : 'n'} así` : ''}` };
+  },
+  async confirmar() {
+    const e = _clEtq; if (!e) return { ok: false, error: 'no quedó nada preparado: pedímelo de nuevo' };
+    const reg = await registrarQuien('productos.editar', { accion: 'cambiar etiqueta (Clodi)', etiqueta: e.tipo, articulos: e.skus.length, skus: e.skus.slice(0, 30) });
+    if (!reg) return { ok: false, error: 'faltó registrar quién lo hace' };
+    const { data, error } = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: e.skus, p_tipo: e.tipo, p_registro: reg.id || null });
+    if (error) return { ok: false, error: errTxt(error) };
+    _clEtq = null;
+    if (PROD.ficha && PROD.ficha.catalogo && e.skus.includes(String(PROD.ficha.sku).toUpperCase())) { PROD.ficha.catalogo.etiqueta = e.tipo; const s = document.querySelector('#ov select.etq-sel'); if (s) s.value = e.tipo; }
+    if (document.getElementById('content-buscar')?.classList.contains('active')) buscar();
+    return { ok: true, mensaje: `Listo: ${data.cambiados} artículo${data.cambiados === 1 ? '' : 's'} en «${_clEtqTxt(e.tipo)}». Quedó en la Bitácora.` };
+  },
+}, {
+  nombre: 'buscar_articulos',
+  descripcion: 'Muestra en la pestaña Artículos la lista filtrada: por un texto (código, descripción o proveedor), por estado y por los filtros del módulo. No cambia nada. Sirve para «mostrame lo de acrílico sin stock», «los que no llevan etiqueta», «los discontinuados de FGR».',
+  parametros: { type: 'object', properties: {
+      texto: { type: 'string', description: 'Palabras a buscar en el código, la descripción o el proveedor. Vacío = todos.' },
+      estado: { type: 'string', enum: ['activos', 'todos', 'discontinuados'], description: 'Si no se dice: activos' },
+      filtros: { type: 'array', items: { type: 'string', enum: ['sin_stock', 'stock_negativo', 'juegos', 'piezas', 'con_equivalencia', 'sin_categoria', 'sin_ficha', 'etq_sin', 'etq_rfid'] }, description: 'etq_sin = sin etiqueta · etq_rfid = con etiqueta RFID' } } },
+  disponible: () => veo('productos.buscar'),
+  async preparar(p) {
+    const est = ['activos', 'todos', 'discontinuados'].includes(p.estado) ? p.estado : 'activos';
+    const validos = ['sin_stock', 'stock_negativo', 'juegos', 'piezas', 'con_equivalencia', 'sin_categoria', 'sin_ficha', 'etq_sin', 'etq_rfid'];
+    switchTab('buscar');
+    PROD.busca = String(p.texto || '').trim(); const b = document.getElementById('p-busca'); if (b) b.value = PROD.busca;
+    PROD.filtro = est; const f = document.getElementById('p-filtro'); if (f) f.value = est;
+    PROD.extras = new Set((Array.isArray(p.filtros) ? p.filtros : []).filter(x => validos.includes(x)));
+    _pintarChips(); await buscar();
+    const n = (PROD.lista || []).length;
+    return { ok: true, listo: true, resumen: n ? `Te dejé ${n} artículo${n === 1 ? '' : 's'} en la lista${PROD.busca ? ' buscando «' + PROD.busca + '»' : ''}${PROD.extras.size ? ' con ' + PROD.extras.size + ' filtro' + (PROD.extras.size === 1 ? '' : 's') : ''}${est !== 'activos' ? ' (' + est + ')' : ''}.` : 'Con eso no encontré ningún artículo.' };
+  },
+}, {
+  nombre: 'abrir_ficha',
+  descripcion: 'Abre la ficha de un artículo por su código (SKU): precios, stock por local, proveedor, etiqueta, juegos y movimientos. No cambia nada.',
+  parametros: { type: 'object', properties: { codigo: { type: 'string', description: 'El código (SKU) del artículo' } }, required: ['codigo'] },
+  disponible: () => veo('productos.buscar'),
+  async preparar(p) {
+    const sku = String(p.codigo || '').trim().toUpperCase(); if (!sku) return { ok: false, error: 'falta el código del artículo' };
+    switchTab('buscar'); await abrirFicha(sku);
+    const f = PROD.ficha;
+    if (!f || String(f.sku).toUpperCase() !== sku || (!f.catalogo && !(f.stock || []).length)) return { ok: false, error: `no encuentro el artículo ${sku}` };
+    return { ok: true, listo: true, resumen: `Te abrí la ficha de ${sku}${f.catalogo?.descripcion ? ': ' + f.catalogo.descripcion : ''}.` };
+  },
+}]);
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=72"></script>
+<script src="manual.js?v=73"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
