@@ -878,6 +878,9 @@ input.sw:disabled { opacity: .45; cursor: default; }
 #f-precios-form:not(:empty) { margin-bottom: 12px; }
 .fc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fc-chip { background: var(--gray-light); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.fc-chip select.etq-sel { border: 0; background: transparent; font: inherit; font-weight: 600; color: inherit; cursor: pointer; padding: 0 2px; outline: none; }
+.sel-barra select.etq-sel { border: 1px solid #cfe3f1; background: #fff; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; cursor: pointer; color: var(--text); }
+.vr-tabla .vr-in[data-k="etq"] { min-width: 132px; }
 .fc-chip b { font-weight: 600; } .fc-chip span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-right: 5px; }
 .linea { position: relative; padding-left: 18px; margin: 0; list-style: none; }
 .linea li { position: relative; padding: 0 0 12px; font-size: 13px; }
@@ -1089,6 +1092,8 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
         <button class="fchip" data-f="con_equivalencia" onclick="toggleFiltro('con_equivalencia')" title="Tienen código de proveedor equivalente">🔗 Con equivalencia</button>
         <button class="fchip" data-f="sin_categoria" onclick="toggleFiltro('sin_categoria')" title="Les falta el Nivel 1 o el Nivel 2. Salen del más nuevo al más viejo, con la fecha de alta, para encontrar rápido lo que se cargó hace poco y falta completar">🏷 Sin categoría</button>
         <button class="fchip" data-f="sin_ficha" onclick="toggleFiltro('sin_ficha')" title="Tienen stock en el Dragonfish pero no ficha en el catálogo">👻 Sin ficha</button>
+        <button class="fchip" data-f="etq_sin" onclick="toggleFiltro('etq_sin')" title="Artículos que no se etiquetan (por ejemplo, lo de acrílico)">🚫 Sin etiqueta</button>
+        <button class="fchip" data-f="etq_rfid" onclick="toggleFiltro('etq_rfid')" title="Artículos que llevan etiqueta RFID">📡 Etiqueta RFID</button>
         <button class="fchip" id="pf-pedido" data-f="con_pedido" style="display:none" onclick="toggleFiltro('con_pedido')" title="Artículos con un pedido de modificación sin resolver (los que se ven en amarillo)">💬 Con pedido</button>
         <button class="fchip" id="pf-nc" data-f="no_comercializable" style="display:none" onclick="toggleFiltro('no_comercializable')" title="Discontinuados que llevan 6 meses sin stock: no se facturan ni se toman en cambio. Se reactivan solos si vuelve a entrar stock">🚫 No comercializables</button>
         <button class="fchip limpiar" onclick="limpiarFiltros()" style="display:none" title="Sacar todos los filtros">✕ limpiar</button>
@@ -1501,6 +1506,35 @@ const _filtroCompleto = () => [PROD.filtro].concat([...PROD.extras].filter(f => 
 // cuando vuelve a entrar stock). PROD.nc = los códigos que hoy están así (productos_catalogo.no_comercializable).
 PROD.nc = new Set();
 const esNC = sku => PROD.nc.has(String(sku || '').toUpperCase());
+// (1-dic-2026, JP) Etiqueta de cada artículo (productos_catalogo.etiqueta): la usa la impresión de etiquetas para saber
+// si no imprime, imprime la común o la RFID. Se guarda con productos_etiqueta_guardar (no depende del corte del 1-ene).
+const ETQ = { comun: '🏷 Tradicional', sin: '🚫 Sin etiqueta', rfid: '📡 RFID' };
+const ETQ_NOTA = 'Qué etiqueta lleva el artículo: sin etiqueta (no se etiqueta, como lo de acrílico), tradicional (la de siempre, con QR) o RFID. Al imprimir etiquetas el sistema lo usa para no imprimir, imprimir la común o imprimir la RFID.';
+const etqDe = v => { const u = String(v || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return !u ? '' : u === 'RFID' ? 'rfid' : /^(SIN|NO|SIN ETIQUETA)$/.test(u) ? 'sin' : /^(COMUN|TRADICIONAL|QR|VIEJA|SI)$/.test(u) ? 'comun' : null; };
+const etqOps = sel => Object.entries(ETQ).map(([k, t]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${t}</option>`).join('');
+async function cambiarEtiquetaFicha(sel) {
+  const f = PROD.ficha, c = f && f.catalogo; if (!c) return;
+  const antes = c.etiqueta || 'comun', tipo = sel.value; if (tipo === antes) return;
+  const reg = await registrarQuien('productos.editar', { accion: 'cambiar etiqueta', sku: f.sku, etiqueta: tipo });
+  if (!reg) { sel.value = antes; return; }
+  const { error } = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: [f.sku], p_tipo: tipo, p_registro: reg.id || null });
+  if (error) { sel.value = antes; return avisoError(error); }
+  c.etiqueta = tipo;
+  const p = (PROD.lista || []).find(x => String(x.sku).toUpperCase() === String(f.sku).toUpperCase()); if (p) { p.etiqueta = tipo; pintarLista(); }
+  toast(`✓ ${f.sku}: ${ETQ[tipo]}`, 'success');
+}
+async function etiquetaTildados(sel) {
+  const tipo = sel.value, skus = [...PROD.sel]; sel.value = ''; if (!tipo || !skus.length) return;
+  const n = skus.length, s = n === 1 ? '' : 's';
+  if (!confirm(`${n} artículo${s} tildado${s} pasa${n === 1 ? '' : 'n'} a «${ETQ[tipo]}».\n\n¿Seguimos?`)) return;
+  const reg = await registrarQuien('productos.editar', { accion: 'cambiar etiqueta de varios', etiqueta: tipo, articulos: n, skus: skus.slice(0, 30) });
+  if (!reg) return;
+  const { data, error } = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: skus, p_tipo: tipo, p_registro: reg.id || null });
+  if (error) return avisoError(error);
+  const sf = (data.sin_ficha || []).length;
+  toast(`✓ ${ETQ[tipo]}: ${data.cambiados} cambiado${data.cambiados === 1 ? '' : 's'}${n - data.cambiados - sf > 0 ? ' · ' + (n - data.cambiados - sf) + ' ya estaba' + (n - data.cambiados - sf === 1 ? '' : 'n') + ' así' : ''}${sf ? ' · ' + sf + ' sin ficha (no se puede marcar)' : ''}`, sf ? 'error' : 'success');
+  buscar();
+}
 async function cargarNoComercializables() {
   try {
     const { data, error } = await sb.from('productos_catalogo').select('sku').eq('no_comercializable', true).limit(5000);
@@ -1673,6 +1707,8 @@ async function buscar(mas) {
 function chipsProducto(p) {
   const c = []; const pc = pedidoChip(p); if (pc) c.push(pc);
   if (esNC(p.sku)) c.push('<span class="chip" style="background:#fee2e2;color:#991b1b" title="Estaba discontinuado y lleva 6 meses sin stock: no se factura ni se toma en cambio o devolución. Si vuelve a entrar stock, se reactiva solo.">🚫 no comercializable</span>');
+  if (p.etiqueta === 'sin') c.push('<span class="chip gray" title="No se etiqueta: al imprimir etiquetas, este artículo no sale">🚫 sin etiqueta</span>');
+  else if (p.etiqueta === 'rfid') c.push('<span class="chip" style="background:#e0f2fe;color:#075985" title="Lleva etiqueta RFID">📡 RFID</span>');
   if (p.discontinuado) c.push('<span class="chip gray" title="Marcado como discontinuado en el Dragonfish">⛔ discontinuado</span>');
   if (p.es_juego) c.push('<span class="chip" style="background:#ede9fe;color:#6d28d9" title="Se compra como juego y se vende desglosado">🧩 juego</span>');
   if (p.es_pieza) c.push('<span class="chip" style="background:#e0f2fe;color:#0369a1" title="Es pieza de un juego">🔹 pieza</span>');
@@ -1869,6 +1905,7 @@ function pintarFicha() {
           ${chip('Rubro', nivel || '<span style="color:var(--amber)">🏷 sin categoría</span>')}
           ${chip('Origen', esc(c.origen || '—'))}${chip('Material', esc(c.material || '—'))}${chip('Unidad', esc(c.unidad_medida || '—'))}
           ${chip('Bolsa', esBolsa(c.temporada) ? '🛍 lleva bolsa' : 'no')}${c.temporada && !esBolsa(c.temporada) ? chip('Temporada', esc(TEMPORADAS[String(c.temporada).trim()] || c.temporada)) : ''}${chip('Desc. proveedor', c.descuento_pct != null ? _n(c.descuento_pct) + ' %' : '—')}
+          ${chip('Etiqueta', veo('productos.editar') ? `<select class="etq-sel" onchange="cambiarEtiquetaFicha(this)" title="${esc(ETQ_NOTA)}">${etqOps(c.etiqueta || 'comun')}</select>` : `<span style="all:unset" title="${esc(ETQ_NOTA)}">${ETQ[c.etiqueta || 'comun']}</span>`)}
           ${chip('Alta', fechaCorta(c.fecha_alta) || '—')}${chip('Modificado', fechaCorta(c.fecha_modif) || '—')}
         </div>` : `<p class="mini">${maestro ? 'Todavía no tiene ficha: tocá ✏️ Editar para completarla.' : 'Todavía no está en el catálogo sincronizado (corre con sync_mercaderia.py).'}</p>`}
       </section>
@@ -2091,6 +2128,7 @@ async function abrirAlta(id, prefill, opc) {
       <label>Nivel 3 · variante<input id="al-cla" list="dl-cla" maxlength="10" onchange="pedirSugeridoAlta()" value="${esc(d.clasificacion || '')}"><datalist id="dl-cla"></datalist><span class="ayuda" id="al-cla-ayuda">opcional · de la lista</span></label>
       <label><span class="req">Origen · país</span><input id="al-origen" list="dl-origen" maxlength="10" value="${esc(d.origen || '')}"><datalist id="dl-origen">${v.origenes.map(o => `<option value="${esc(o.v)}">${o.n} artículos</option>`).join('')}</datalist></label>
       <label><span class="req">Material</span><input id="al-mat" list="dl-mat" maxlength="10" value="${esc(d.material || '')}"><datalist id="dl-mat">${v.materiales.map(o => `<option value="${esc(o.v)}">${o.n} artículos</option>`).join('')}</datalist><span class="ayuda">el principal · sin tildes (ALGODON)</span></label>
+      <label${mae ? '' : ' style="display:none"'}>Etiqueta<select id="al-etq" title="${esc(ETQ_NOTA)}">${etqOps(d.etiqueta || 'comun')}</select><span class="ayuda">qué se imprime para este artículo</span></label>
       <label class="ancha sw-fila"><input type="checkbox" class="sw" id="al-nuevo"> Permitir valores nuevos (un grupo, categoría, origen o material que todavía no existe en el catálogo · solo si va a tener 5 artículos o más)</label>
       <label class="ancha"${mae ? ' style="display:none"' : ''}>Notas internas<input id="al-notas" class="libre" maxlength="200" value="${esc(d.notas || '')}" placeholder="no salen en el CSV"></label>
     </div></div>
@@ -2176,12 +2214,13 @@ function chequearSku(v) {
   const h = document.getElementById('al-sku-ayuda'); const s = (v || '').trim().toUpperCase();
   if (!s) { h.textContent = 'hasta 15 caracteres'; h.className = 'ayuda'; ALTA.ultimo = null; mostrarPreciosAlta(); return; }
   _skuT = setTimeout(async () => {
-    const { data } = await sb.from('productos_catalogo').select('sku,descripcion,grupo,categoria,clasificacion,origen,material,proveedor_codigo,descripcion_adicional,unidad_medida,temporada,descuento_pct,imagen_ruta').eq('sku', s).maybeSingle();
+    const { data } = await sb.from('productos_catalogo').select('sku,descripcion,grupo,categoria,clasificacion,origen,material,proveedor_codigo,descripcion_adicional,unidad_medida,temporada,descuento_pct,imagen_ruta,etiqueta').eq('sku', s).maybeSingle();
     const mae = ALTA.maestro || modoMaestro(s);
     if (data) {
       h.innerHTML = mae ? `ya existe (${esc(data.descripcion || '')}) → se <b>modifica</b>${ALTA.edit || ALTA.maestro ? '' : ' · <a href="#" onclick="precargarDeCatalogo(); return false">traer sus datos</a>'}`
         : `ya existe en el Dragonfish (${esc(data.descripcion || '')}) → sale como <b>modificación</b>${ALTA.edit ? '' : ' · <a href="#" onclick="precargarDeCatalogo(); return false">traer sus datos</a>'}`;
       h.className = 'ayuda mal'; ALTA.ultimo = data;
+      { const eq = document.getElementById('al-etq'); if (eq && mae) eq.value = data.etiqueta || 'comun'; }
     } else { h.textContent = mae ? 'código libre → artículo nuevo (se graba directo)' : 'código libre → alta nueva'; h.className = 'ayuda ok'; ALTA.ultimo = null; }
     mostrarPreciosAlta();
   }, 450);
@@ -2279,7 +2318,7 @@ function editarDesdeFicha() {
   abrirAlta(null, { sku: f.sku, descripcion: c.descripcion || s.descripcion, descripcion_adicional: c.descripcion_adicional || s.descripcion_adicional,
     proveedor_codigo: (c.proveedor_codigo || '').trim(), unidad_medida: c.unidad_medida, temporada: c.temporada, descuento_pct: c.descuento_pct,
     grupo: (c.grupo || '').trim(), categoria: (c.categoria || '').trim(), clasificacion: (c.clasificacion || '').trim(),
-    origen: (c.origen || '').trim(), material: (c.material || s.material || '').trim() }, { maestro: true });
+    origen: (c.origen || '').trim(), material: (c.material || s.material || '').trim(), etiqueta: c.etiqueta }, { maestro: true });
 }
 // (30-nov-2026, JP: «que los juegos los puedas setear desde el alta del artículo») parte «4 🧩 Juego» del formulario: una
 // llave y las piezas con su cantidad. Al guardar el artículo, se guarda y confirma la receta (stock_juego_guardar, la misma
@@ -2336,6 +2375,8 @@ async function guardarArticulo(p, otro) {
   const { data, error } = await reg.db.rpc('productos_articulo_guardar', { p: datos });
   if (error) { if (m) m.textContent = ''; return avisoError(error); }
   await altaJuegoGuardar(data.sku);
+  { const eq = document.getElementById('al-etq');   // la etiqueta va aparte (un artículo nuevo nace «tradicional»)
+    if (eq && eq.value && !(data.modo === 'alta' && eq.value === 'comun')) { const r2 = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: [data.sku], p_tipo: eq.value, p_registro: reg.id || null }); if (r2.error) avisoError(r2.error); } }
   const conPrecio = pr.venta != null ? ` · venta ${plata(pr.venta)}` : data.modo === 'alta' ? ' · sin precio de venta' : '';
   toast(data.modo === 'alta' ? `✓ ${data.sku} creado en los tres locales (stock 0)${conPrecio}` : data.cambios || data.precios?.aplicados ? `✓ ${data.sku} guardado${data.cambios ? ` · ${data.cambios} dato${data.cambios === 1 ? '' : 's'} cambiado${data.cambios === 1 ? '' : 's'}` : ''}${data.precios?.aplicados ? conPrecio : ''}` : `${data.sku}: no había nada para cambiar`, 'success');
   if (otro) {
@@ -2416,10 +2457,11 @@ async function subirFoto(archivo) {
 // Lo que se carga aparte en la ficha: los pedidos de corrección de ese artículo y el historial de cambios
 const CAMPO_TXT = { alta: 'Alta', descripcion: 'Descripción', descripcion_adicional: 'Descripción adicional', proveedor: 'Proveedor', grupo: 'Nivel 1',
   categoria: 'Nivel 2', clasificacion: 'Nivel 3', origen: 'Origen', material: 'Material', unidad_medida: 'Unidad', temporada: 'Bolsa / temporada',
-  descuento_pct: 'Descuento %', linea: 'Línea', precio_venta: 'Precio de venta', costo: 'Costo', compra: 'Compra', costo_usd: 'Costo en dólares', discontinuado: 'Baja', foto: 'Foto' };
+  descuento_pct: 'Descuento %', linea: 'Línea', precio_venta: 'Precio de venta', costo: 'Costo', compra: 'Compra', costo_usd: 'Costo en dólares', discontinuado: 'Baja', foto: 'Foto', etiqueta: 'Etiqueta' };
 const fechaHora = d => d ? new Date(d).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
 function valorCambio(campo, v) {
   if (v == null || v === '') return '—';
+  if (campo === 'etiqueta') return esc(ETQ[v] || v);
   if (campo === 'discontinuado') { const [b, ...m] = String(v).split(' · '); return (b === 'true' ? 'discontinuado' : 'activo') + (m.length ? ' · ' + esc(m.join(' · ')) : ''); }
   if (['precio_venta', 'costo', 'compra'].includes(campo)) return plata2(Number(v));
   if (campo === 'costo_usd') return usd(Number(v));
@@ -3762,12 +3804,15 @@ function pintarSugeridoAlta() {
 // Nivel 1, Nivel 2 (los de ese Nivel 1), origen y material son listas; el Nivel 3 es una lista que deja escribir uno nuevo.
 // Hasta el corte todo queda como pendiente para el Dragonfish (productos_alta_guardar: alta o modificación); desde el
 // corte graba directo (productos_articulo_guardar).
-const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']];
+const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['etq', 'Etiqueta'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']];
 const VR = { filas: [], existen: new Set(), ocupado: false, edita: false, clas: null };
-const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', compra: '', costo: '', venta: '' });
+const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', etq: '', compra: '', costo: '', venta: '' });
 const vrConDatos = f => VR_COLS.some(([k]) => String(f[k] || '').trim());
 const vrU = v => String(v || '').trim().toUpperCase();
-const vrCols = () => VR.edita ? VR_COLS.filter(c => !['compra', 'costo', 'venta'].includes(c[0])) : VR_COLS;
+// la etiqueta se guarda sobre un artículo que ya existe: en el alta va solo cuando Productos crea el artículo (desde el corte)
+const vrCols = () => VR.edita ? VR_COLS.filter(c => !['compra', 'costo', 'venta'].includes(c[0])) : PROD.maestro === 'productos' ? VR_COLS : VR_COLS.filter(c => c[0] !== 'etq');
+const vrFirma = f => ['desc', 'adic', 'prov', 'grupo', 'cat', 'cla', 'origen', 'mat', 'bolsa'].map(k => String(f[k] || '').trim().toUpperCase()).join('|');
+const vrConFirma = f => (f.orig = vrFirma(f), f);
 // los Nivel 3 que ya se usan, por Nivel 1 › Nivel 2 (para la lista del Nivel 3)
 async function vrCargarClas() {
   if (VR.clas) return;
@@ -3792,10 +3837,10 @@ async function abrirVarios(skus) {
     const v = ALTA.vocab, filas = [];
     try {
       for (let n = 0; n < skus.length; n += 150) {
-        const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada, descuento_pct, unidad_medida, linea').in('sku', skus.slice(n, n + 150));
+        const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada, descuento_pct, unidad_medida, linea, etiqueta').in('sku', skus.slice(n, n + 150));
         if (error) throw error;
-        for (const c of data || []) filas.push({ sku: c.sku, desc: c.descripcion || '', adic: c.descripcion_adicional || '', prov: c.proveedor_codigo || '', grupo: vrU(c.grupo), cat: vrU(c.categoria), cla: vrU(c.clasificacion),
-          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', costo: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' });
+        for (const c of data || []) filas.push(vrConFirma({ etq: c.etiqueta || 'comun', etq0: c.etiqueta || 'comun', sku: c.sku, desc: c.descripcion || '', adic: c.descripcion_adicional || '', prov: c.proveedor_codigo || '', grupo: vrU(c.grupo), cat: vrU(c.categoria), cla: vrU(c.clasificacion),
+          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', costo: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' }));
       }
     } catch (e) { return avisoError(e); }
     const sin = skus.filter(k => !filas.some(f => vrU(f.sku) === vrU(k)));
@@ -3807,9 +3852,9 @@ async function abrirVarios(skus) {
   if (!ov) { ov = document.createElement('div'); ov.id = 'ov-varios'; document.body.appendChild(ov); }
   // (30-nov, JP: «esta explicación escondela como nota en el título») la explicación va en el globito del título
   const vrNota = `${VR.edita
-        ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, niveles, origen, material y bolsa. El código no se cambia. Solo se guardan los renglones que toques.'
+        ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, niveles, origen, material, bolsa y etiqueta. El código no se cambia. Solo se guardan los renglones que toques.'
         : 'Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empiezan (las columnas, en este orden). Solo son obligatorios el código, la descripción y el proveedor: lo demás se puede completar después, tildando los artículos en la lista.'}
-        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra, costo y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra, costo y venta no se guardan todavía: los precios se cargan en Precios.')}`;
+        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Etiqueta, compra, costo y venta son opcionales (sin elegir etiqueta, queda tradicional).') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra, costo y venta no se guardan todavía: los precios se cargan en Precios.')}`;
   ov.innerHTML = `<div class="box"><div class="fm-cab"><h3><span data-ayuda="${esc(vrNota)}" style="text-decoration-color:rgba(255,255,255,.7)">${VR.edita ? '✏️ Completar ' + VR.filas.length + ' artículo' + (VR.filas.length === 1 ? '' : 's') : '📋 Varios artículos'}</span></h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button></div>
     <div class="fm-cuerpo"><div class="fm-sec">
       <div class="vr-caja"><table class="vr-tabla"><thead><tr><th></th>${vrCols().map(c => `<th>${c[1]}${['sku', 'desc', 'prov'].includes(c[0]) ? ' <span style="color:#dc2626">*</span>' : ''}</th>`).join('')}<th>Estado</th></tr></thead><tbody id="vr-cuerpo"></tbody></table></div>
@@ -3841,6 +3886,7 @@ function vrRevisar(f) {
   const o = vrU(f.origen); if (o && !(v.origenes || []).some(x => vrU(x.v) === o)) e.origen = 'ese origen no existe';
   const m = vrU(f.mat); if (m && !(v.materiales || []).some(x => vrU(x.v) === m)) e.mat = 'ese material no existe';
   if (!['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(f.bolsa))) e.bolsa = 'poné sí o no';
+  if (etqDe(f.etq) === null) e.etq = 'poné: sin, tradicional o RFID';
   for (const k of ['compra', 'costo', 'venta']) { const n = numAR(f[k]); if (n != null && (isNaN(n) || n < 0)) e[k] = 'no es un importe'; }
   return e;
 }
@@ -3864,6 +3910,7 @@ function vrCasilla(f, i, k) {
   if (k === 'cat') return sel((v.arbol || []).filter(x => vrU(x.grupo) === vrU(f.grupo)).map(x => x.categoria).sort());
   if (k === 'origen') return sel((v.origenes || []).map(x => x.v).sort());
   if (k === 'mat') return sel((v.materiales || []).map(x => x.v).sort());
+  if (k === 'etq') { const t = etqDe(val); return `<select class="vr-in vr-sel" data-i="${i}" data-k="etq" onchange="vrEscribir(this)"${dis}><option value=""></option>${etqOps(t || '')}${t === null ? `<option selected>⚠ ${esc(val)}</option>` : ''}</select>`; }
   if (k === 'bolsa') return `<select class="vr-in vr-sel" data-i="${i}" data-k="bolsa" onchange="vrEscribir(this)"${dis}>${[['', ''], ['SI', 'sí'], ['NO', 'no']].map(([a, b]) => `<option value="${a}"${(['SI', 'SÍ', 'S'].includes(vrU(val)) ? 'SI' : ['NO', 'N'].includes(vrU(val)) ? 'NO' : vrU(val)) === a ? ' selected' : ''}>${b}</option>`).join('')}${['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(val)) ? '' : `<option selected>⚠ ${esc(val)}</option>`}</select>`;
   const lista = k === 'prov' ? ' list="vr-dl-prov"' : k === 'cla' ? ` list="vr-dl-cla-${i}"` : '';
   return `<input class="vr-in" data-i="${i}" data-k="${k}" value="${esc(val)}"${lista}${dis} oninput="vrEscribir(this)" onpaste="vrPegar(event, this)">${k === 'cla' ? `<datalist id="vr-dl-cla-${i}">${vrClasDe(f).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}`;
@@ -3957,11 +4004,17 @@ async function crearVarios() {
       // (30-nov) el descuento: al completar se conserva el del artículo, salvo que cambie el proveedor; en un alta, el del proveedor
       descuento_pct: f.fijo && f.dto != null && vrU(f.prov0) === vrU(pr.codigo) ? f.dto : (pr.descuento != null ? pr.descuento : ''), grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
       permitir_nuevo: claNueva, rapida: true };
+    // si en «Completar» solo se tocó la etiqueta, no se arma una modificación del artículo: va la etiqueta sola
+    const et = etqDe(f.etq), soloEtq = VR.edita && f.orig === vrFirma(f);
     let r;
-    if (maestro) { const co = VR.edita ? null : numAR(f.compra), ct = VR.edita ? null : numAR(f.costo), ve = VR.edita ? null : numAR(f.venta);
+    if (soloEtq) r = { error: null };
+    else if (maestro) { const co = VR.edita ? null : numAR(f.compra), ct = VR.edita ? null : numAR(f.costo), ve = VR.edita ? null : numAR(f.venta);
       r = await reg.db.rpc('productos_articulo_guardar', { p: Object.assign({}, p, { registro: reg.id || null }, VR.edita ? {} : { solo_si_nuevo: true }, co != null ? { compra: co } : {}, ct != null ? { costo: ct } : {}, ve != null ? { venta: ve } : {}) });
     } else r = await reg.db.rpc('productos_alta_guardar', { p: Object.assign({ id: null, imagen: '', notas: VR.edita ? 'completado desde la planilla' : 'cargado desde la planilla de varios artículos' }, p) });
-    if (r.error) f.error = errTxt(r.error); else { f.hecho = maestro ? (VR.edita ? 'guardado' : 'creado') : 'pendiente para el Dragonfish'; ok++; if (claNueva) { const k = vrU(f.grupo) + '|' + vrU(f.cat); if (!VR.clas.has(k)) VR.clas.set(k, new Set()); VR.clas.get(k).add(cl); } }
+    if (!r.error && et && (VR.edita ? et !== f.etq0 : maestro && et !== 'comun')) {
+      const r2 = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: [vrU(f.sku)], p_tipo: et, p_registro: reg.id || null });
+      if (r2.error) r = r2; else f.etq0 = et; }
+    if (r.error) f.error = errTxt(r.error); else { f.hecho = soloEtq ? 'etiqueta guardada' : maestro ? (VR.edita ? 'guardado' : 'creado') : 'pendiente para el Dragonfish'; ok++; if (claNueva) { const k = vrU(f.grupo) + '|' + vrU(f.cat); if (!VR.clas.has(k)) VR.clas.set(k, new Set()); VR.clas.get(k).add(cl); } }
   }
   VR.ocupado = false; vrPintar();
   toast(`${ok} artículo${ok === 1 ? '' : 's'} ${VR.edita ? 'guardado' : maestro ? 'creado' : 'cargado'}${ok === 1 ? '' : 's'}${ok < n ? ' · ' + (n - ok) + ' con error' : ''}`, ok < n ? 'error' : 'success');
@@ -3977,12 +4030,12 @@ function selTodos(on) {
 function selBarra() {
   const b = document.getElementById('p-sel'); if (!b) return;
   const n = PROD.sel.size; b.style.display = n ? '' : 'none';
-  if (n) b.innerHTML = `<b>${n}</b> tildado${n === 1 ? '' : 's'} <button class="pill-pri" onclick="abrirVarios([...PROD.sel])">✏️ Completar ${n}</button> <button class="pill-no" onclick="PROD.sel.clear(); pintarLista(); selBarra()">Destildar</button>`;
+  if (n) b.innerHTML = `<b>${n}</b> tildado${n === 1 ? '' : 's'} <button class="pill-pri" onclick="abrirVarios([...PROD.sel])">✏️ Completar ${n}</button> ${veo('productos.editar') ? `<select class="etq-sel" onchange="etiquetaTildados(this)" title="${esc(ETQ_NOTA)}"><option value="">🏷 Etiqueta…</option>${etqOps('')}</select> ` : ''}<button class="pill-no" onclick="PROD.sel.clear(); pintarLista(); selBarra()">Destildar</button>`;
 }
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=71"></script>
+<script src="manual.js?v=72"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
