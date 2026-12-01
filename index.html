@@ -570,7 +570,7 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .vr-tabla input.vr-in { width: 100%; min-width: 86px; border: 0; padding: 7px 8px; font: inherit; font-size: 13px; background: transparent; color: var(--text); outline: none; text-transform: uppercase; }
 .vr-tabla input.vr-in:focus { box-shadow: inset 0 0 0 2px var(--primary); }
 .vr-tabla td.mal { background: #fee2e2; } .vr-tabla td.vr-est { padding: 0 8px; white-space: nowrap; min-width: 170px; }
-.vr-tabla input.vr-in[data-k="desc"] { min-width: 230px; } .vr-tabla input.vr-in[data-k="compra"], .vr-tabla input.vr-in[data-k="venta"] { text-align: right; min-width: 80px; }
+.vr-tabla input.vr-in[data-k="desc"] { min-width: 230px; } .vr-tabla input.vr-in[data-k="compra"], .vr-tabla input.vr-in[data-k="costo"], .vr-tabla input.vr-in[data-k="venta"] { text-align: right; min-width: 80px; }
 .vr-tabla input.vr-in[data-k="bolsa"] { min-width: 54px; text-align: center; }
 /* (30-nov, JP) Precios: marca de juego (🧩) y de pieza (🔹) con su % del reparto */
 .pr-jg { border: 1px solid #c4b5fd; background: #f5f3ff; color: #5b21b6; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; margin-left: 4px; }
@@ -3762,12 +3762,12 @@ function pintarSugeridoAlta() {
 // Nivel 1, Nivel 2 (los de ese Nivel 1), origen y material son listas; el Nivel 3 es una lista que deja escribir uno nuevo.
 // Hasta el corte todo queda como pendiente para el Dragonfish (productos_alta_guardar: alta o modificación); desde el
 // corte graba directo (productos_articulo_guardar).
-const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['compra', 'Compra'], ['venta', 'Venta']];
+const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']];
 const VR = { filas: [], existen: new Set(), ocupado: false, edita: false, clas: null };
-const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', compra: '', venta: '' });
+const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', compra: '', costo: '', venta: '' });
 const vrConDatos = f => VR_COLS.some(([k]) => String(f[k] || '').trim());
 const vrU = v => String(v || '').trim().toUpperCase();
-const vrCols = () => VR.edita ? VR_COLS.filter(c => c[0] !== 'compra' && c[0] !== 'venta') : VR_COLS;
+const vrCols = () => VR.edita ? VR_COLS.filter(c => !['compra', 'costo', 'venta'].includes(c[0])) : VR_COLS;
 // los Nivel 3 que ya se usan, por Nivel 1 › Nivel 2 (para la lista del Nivel 3)
 async function vrCargarClas() {
   if (VR.clas) return;
@@ -3795,7 +3795,7 @@ async function abrirVarios(skus) {
         const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada, descuento_pct, unidad_medida, linea').in('sku', skus.slice(n, n + 150));
         if (error) throw error;
         for (const c of data || []) filas.push({ sku: c.sku, desc: c.descripcion || '', adic: c.descripcion_adicional || '', prov: c.proveedor_codigo || '', grupo: vrU(c.grupo), cat: vrU(c.categoria), cla: vrU(c.clasificacion),
-          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' });
+          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', costo: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' });
       }
     } catch (e) { return avisoError(e); }
     const sin = skus.filter(k => !filas.some(f => vrU(f.sku) === vrU(k)));
@@ -3809,7 +3809,7 @@ async function abrirVarios(skus) {
   const vrNota = `${VR.edita
         ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, niveles, origen, material y bolsa. El código no se cambia. Solo se guardan los renglones que toques.'
         : 'Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empiezan (las columnas, en este orden). Solo son obligatorios el código, la descripción y el proveedor: lo demás se puede completar después, tildando los artículos en la lista.'}
-        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra y venta no se guardan todavía: los precios se cargan en Precios.')}`;
+        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra, costo y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra, costo y venta no se guardan todavía: los precios se cargan en Precios.')}`;
   ov.innerHTML = `<div class="box"><div class="fm-cab"><h3><span data-ayuda="${esc(vrNota)}" style="text-decoration-color:rgba(255,255,255,.7)">${VR.edita ? '✏️ Completar ' + VR.filas.length + ' artículo' + (VR.filas.length === 1 ? '' : 's') : '📋 Varios artículos'}</span></h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button></div>
     <div class="fm-cuerpo"><div class="fm-sec">
       <div class="vr-caja"><table class="vr-tabla"><thead><tr><th></th>${vrCols().map(c => `<th>${c[1]}${['sku', 'desc', 'prov'].includes(c[0]) ? ' <span style="color:#dc2626">*</span>' : ''}</th>`).join('')}<th>Estado</th></tr></thead><tbody id="vr-cuerpo"></tbody></table></div>
@@ -3841,7 +3841,7 @@ function vrRevisar(f) {
   const o = vrU(f.origen); if (o && !(v.origenes || []).some(x => vrU(x.v) === o)) e.origen = 'ese origen no existe';
   const m = vrU(f.mat); if (m && !(v.materiales || []).some(x => vrU(x.v) === m)) e.mat = 'ese material no existe';
   if (!['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(f.bolsa))) e.bolsa = 'poné sí o no';
-  for (const k of ['compra', 'venta']) { const n = numAR(f[k]); if (n != null && (isNaN(n) || n < 0)) e[k] = 'no es un importe'; }
+  for (const k of ['compra', 'costo', 'venta']) { const n = numAR(f[k]); if (n != null && (isNaN(n) || n < 0)) e[k] = 'no es un importe'; }
   return e;
 }
 const vrFaltan = f => [['adic', 'desc. adicional'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['origen', 'origen'], ['mat', 'material']].filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
@@ -3958,8 +3958,8 @@ async function crearVarios() {
       descuento_pct: f.fijo && f.dto != null && vrU(f.prov0) === vrU(pr.codigo) ? f.dto : (pr.descuento != null ? pr.descuento : ''), grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
       permitir_nuevo: claNueva, rapida: true };
     let r;
-    if (maestro) { const co = VR.edita ? null : numAR(f.compra), ve = VR.edita ? null : numAR(f.venta);
-      r = await reg.db.rpc('productos_articulo_guardar', { p: Object.assign({}, p, { registro: reg.id || null }, VR.edita ? {} : { solo_si_nuevo: true }, co != null ? { compra: co } : {}, ve != null ? { venta: ve } : {}) });
+    if (maestro) { const co = VR.edita ? null : numAR(f.compra), ct = VR.edita ? null : numAR(f.costo), ve = VR.edita ? null : numAR(f.venta);
+      r = await reg.db.rpc('productos_articulo_guardar', { p: Object.assign({}, p, { registro: reg.id || null }, VR.edita ? {} : { solo_si_nuevo: true }, co != null ? { compra: co } : {}, ct != null ? { costo: ct } : {}, ve != null ? { venta: ve } : {}) });
     } else r = await reg.db.rpc('productos_alta_guardar', { p: Object.assign({ id: null, imagen: '', notas: VR.edita ? 'completado desde la planilla' : 'cargado desde la planilla de varios artículos' }, p) });
     if (r.error) f.error = errTxt(r.error); else { f.hecho = maestro ? (VR.edita ? 'guardado' : 'creado') : 'pendiente para el Dragonfish'; ok++; if (claNueva) { const k = vrU(f.grupo) + '|' + vrU(f.cat); if (!VR.clas.has(k)) VR.clas.set(k, new Set()); VR.clas.get(k).add(cl); } }
   }
@@ -3982,7 +3982,7 @@ function selBarra() {
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=70"></script>
+<script src="manual.js?v=71"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
