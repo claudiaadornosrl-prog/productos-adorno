@@ -560,8 +560,16 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .nuevo-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--text); }
 .nuevo-menu button:hover { background: #f0f7fc; } .nuevo-menu b { display: block; } .nuevo-menu small { color: #475569; font-size: 12px; }
 /* (30-nov, JP) ➕ Nuevo → Varios artículos: planilla para escribir o pegar desde Excel */
-#ov-varios { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 600; display: flex; align-items: flex-start; justify-content: center; padding: 20px 10px; overflow: auto; }
-#ov-varios .box { background: #fff; border-radius: 22px; width: 100%; max-width: 1380px; box-shadow: 0 20px 50px rgba(15,23,42,.35); }
+#ov-varios, #ov-fotos { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 600; display: flex; align-items: flex-start; justify-content: center; padding: 20px 10px; overflow: auto; }
+.ft-zona { border: 2px dashed #9cc3de; border-radius: 18px; background: #f0f7fc; padding: 18px; text-align: center; color: #1e3a5f; font-size: 14px; margin-bottom: 12px; }
+.ft-zona.sobre { background: #dbeefa; border-color: var(--primary); }
+.ft-zona button { margin: 0 6px; }
+.ft-mini { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 8px; display: block; }
+.ft-tabla td { padding: 5px 8px; vertical-align: middle; border-bottom: 1px solid #e6eef5; }
+.ft-tabla tr:nth-child(even) td { background: #f7fafc; }
+.ft-tabla input.ft-cod { width: 130px; border: 1px solid #cfe3f1; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; text-transform: uppercase; }
+.ft-tabla .ft-arch { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #475569; }
+#ov-varios .box, #ov-fotos .box { background: #fff; border-radius: 22px; width: 100%; max-width: 1380px; box-shadow: 0 20px 50px rgba(15,23,42,.35); }
 .vr-caja { overflow: auto; max-height: 62vh; background: #fff; border: 1px solid #cfe3f1; border-radius: 14px; }
 .vr-tabla { border-collapse: collapse; width: 100%; font-size: 13px; }
 .vr-tabla th { position: sticky; top: 0; z-index: 1; background: #e0f2fe; color: #0369a1; text-align: left; padding: 7px 8px; font-size: 12px; white-space: nowrap; }
@@ -1078,6 +1086,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
           <div class="nuevo-menu" id="p-nuevo-menu" hidden>
             <button id="pn-uno" onclick="menuNuevo(); abrirAlta()" title="Cargar un artículo nuevo, con categoría, origen y material."><b>➕ Un artículo</b></button>
             <button id="pn-varios" onclick="menuNuevo(); abrirVarios()" title="Alta rápida: una planilla para escribir o pegar desde Excel. Alcanza con código, descripción y proveedor."><b>📋 Varios artículos</b></button>
+            <button id="pn-fotos" onclick="menuNuevo(); abrirFotos()" title="Subir muchas fotos juntas: el nombre de cada archivo tiene que empezar con el código del artículo (1074.jpg, 1074_frente.jpg). Antes de subir se ve a qué artículo va cada una."><b>📷 Varias fotos</b></button>
             <button id="pn-pend" onclick="menuNuevo(); switchTab('altas')" title="Los borradores cargados y el CSV para importar (hasta el 1-ene)."><b>📥 Pendientes para el Dragonfish</b></button>
           </div>
         </span>
@@ -4032,6 +4041,141 @@ function selBarra() {
   const n = PROD.sel.size; b.style.display = n ? '' : 'none';
   if (n) b.innerHTML = `<b>${n}</b> tildado${n === 1 ? '' : 's'} <button class="pill-pri" onclick="abrirVarios([...PROD.sel])">✏️ Completar ${n}</button> ${veo('productos.editar') ? `<select class="etq-sel" onchange="etiquetaTildados(this)" title="${esc(ETQ_NOTA)}"><option value="">🏷 Etiqueta…</option>${etqOps('')}</select> ` : ''}<button class="pill-no" onclick="PROD.sel.clear(); pintarLista(); selBarra()">Destildar</button>`;
 }
+// ───────────── 📷 Varias fotos (4-dic-2026, JP: «que me mandan varias fotos… en el nombre del archivo dice el SKU… tomá esto y
+// levantá todas») ───────────── El nombre del archivo es el código, o EMPIEZA con el código seguido de un espacio, guion,
+// guion bajo, punto o paréntesis. Usa la misma subida de la ficha (achicarFoto + storage ficha/ + productos_foto_guardar).
+const FT = { filas: [], ocupado: false };
+function ftCandidatos(nombre) {   // del más largo al más corto: «04-BL_2» → 04-BL_2, 04-BL, 04
+  const base = String(nombre || '').replace(/\.[^.]+$/, '').trim().toUpperCase(), c = [base];
+  for (let i = base.length - 1; i > 0; i--) if (/[\s_\-(.,]/.test(base[i])) c.push(base.slice(0, i).trim());
+  return [...new Set(c)].filter(x => x && x.length <= 15);
+}
+async function ftBuscar(codigos) {   // { SKU: {descripcion, tiene} } de los que existen
+  const out = {}, l = [...new Set(codigos)].filter(Boolean);
+  for (let n = 0; n < l.length; n += 150) {
+    const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion').in('sku', l.slice(n, n + 150)); if (error) throw error;
+    for (const c of data || []) out[String(c.sku).toUpperCase()] = { descripcion: c.descripcion || '', tiene: false };
+  }
+  const hay = Object.keys(out);
+  for (let n = 0; n < hay.length; n += 150) {
+    const { data, error } = await sb.from('stock_imagenes').select('sku').in('sku', hay.slice(n, n + 150)); if (error) throw error;
+    for (const c of data || []) { const k = String(c.sku).toUpperCase(); if (out[k]) out[k].tiene = true; }
+  }
+  return out;
+}
+function abrirFotos() {
+  if (!veo('productos.editar')) return toast('Tu perfil no tiene habilitado: ' + FUNC_PROD['productos.editar'] + '. Pedíselo a administración (Hub → Permisos).', 'error');
+  let ov = document.getElementById('ov-fotos');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'ov-fotos'; document.body.appendChild(ov); }
+  FT.filas = []; FT.ocupado = false;
+  const nota = 'Arrastrá todas las fotos juntas (o elegilas). El nombre de cada archivo tiene que ser el código del artículo, o empezar con el código: 1074.jpg, 1074_frente.jpg, 04-BL 2.png. Antes de subir se ve a qué artículo va cada una; si el nombre no alcanza, escribí el código en su casilla. Se guarda una foto por artículo: si ya tiene, hay que tildarla para reemplazarla. Cada foto se endereza y se achica sola, y queda en la Bitácora.';
+  ov.innerHTML = `<div class="box" style="max-width:1000px"><div class="fm-cab"><h3><span data-ayuda="${esc(nota)}" style="text-decoration-color:rgba(255,255,255,.7)">📷 Varias fotos</span></h3><button class="fm-x" onclick="cerrarFotos()" title="Cerrar" aria-label="Cerrar">✕</button></div>
+    <div style="padding:14px 16px 4px">
+      ${PROD.maestro === 'productos' ? '' : '<div class="mini" style="margin-bottom:10px;color:#92400e"><b>Hasta el 1-ene</b> las fotos se cargan como siempre (carpeta FOTOS_PRODUCTOS + el Dragonfish). Acá ya se puede ver a qué artículo iría cada una, pero solo se suben las de los códigos de prueba (ZZPRUEBA…).</div>'}
+      <div class="ft-zona" id="ft-zona">Arrastrá acá las fotos, o <button class="pill-pri" onclick="document.getElementById('ft-inp').click()">Elegir fotos</button>
+        <input type="file" id="ft-inp" accept="image/*" multiple hidden onchange="ftAgregar(this.files); this.value=''"></div>
+      <div class="vr-caja" id="ft-caja" style="display:none"><table class="vr-tabla ft-tabla"><thead><tr><th><input type="checkbox" id="ft-todos" title="Tildar o destildar todas las que se pueden subir" aria-label="Todas" onclick="ftTodos(this.checked)"></th><th>Foto</th><th>Archivo</th><th>Código</th><th>Artículo</th><th>Estado</th></tr></thead><tbody id="ft-cuerpo"></tbody></table></div>
+    </div>
+    <div class="fm-pie"><span class="fm-nota" id="ft-resumen" style="flex:1">Todavía no hay fotos.</span><div class="al-acc"><button class="btn" onclick="cerrarFotos()">Cerrar</button><button class="act" id="ft-subir" onclick="ftSubir()" disabled>📷 Subir</button></div></div></div>`;
+  const z = document.getElementById('ft-zona');
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('sobre'); });
+  z.addEventListener('dragleave', () => z.classList.remove('sobre'));
+  z.addEventListener('drop', e => { e.preventDefault(); z.classList.remove('sobre'); ftAgregar(e.dataTransfer.files); });
+}
+function cerrarFotos() {
+  if (FT.ocupado) return;
+  if (ftListas().length && !confirm('Hay fotos sin subir. ¿Cerrar igual?')) return;
+  FT.filas.forEach(f => { try { URL.revokeObjectURL(f.url); } catch (_) {} });
+  FT.filas = []; document.getElementById('ov-fotos')?.remove();
+}
+const ftEsFoto = a => /^image\//.test(a.type || '') || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(a.name || '');
+async function ftAgregar(lista) {
+  if (FT.ocupado) return;
+  const nuevos = [...(lista || [])].filter(ftEsFoto), otros = (lista ? lista.length : 0) - nuevos.length;
+  if (!nuevos.length) return toast(otros ? 'Eso no son fotos: elegí archivos JPG o PNG.' : 'No elegiste ninguna foto.', 'error');
+  if (FT.filas.length + nuevos.length > 300) return toast('Son muchas de una vez: subilas de a 300 como máximo.', 'error');
+  const filas = nuevos.map(a => ({ file: a, nombre: a.name, url: URL.createObjectURL(a), cands: ftCandidatos(a.name), sku: '', existe: null, desc: '', tiene: false, on: false, pesada: a.size > 30e6 }));
+  const r = document.getElementById('ft-resumen'); if (r) r.textContent = 'Buscando los artículos…';
+  let mapa;
+  try { mapa = await ftBuscar(filas.flatMap(f => f.cands)); } catch (e) { filas.forEach(f => URL.revokeObjectURL(f.url)); ftPintar(); return avisoError(e); }
+  for (const f of filas) {
+    const k = f.cands.find(c => mapa[c]);   // el más largo que existe
+    if (k) { f.sku = k; f.existe = true; f.desc = mapa[k].descripcion; f.tiene = mapa[k].tiene; }
+    else { f.sku = f.cands[f.cands.length - 1] || ''; f.existe = false; }
+    FT.filas.push(f);
+    f.on = ftPuede(f) && !f.tiene && !FT.filas.some(x => x !== f && x.on && x.sku === f.sku);
+  }
+  ftPintar();
+  if (otros) toast(`${otros} archivo${otros === 1 ? '' : 's'} no ${otros === 1 ? 'es una foto y quedó' : 'son fotos y quedaron'} afuera.`, 'error');
+}
+const ftPuede = f => !!f.sku && f.existe === true && modoMaestro(f.sku) && !f.pesada && !f.hecho;
+const ftRepetida = f => f.on && FT.filas.some(x => x !== f && x.on && !x.hecho && x.sku === f.sku);
+const ftListas = () => FT.filas.filter(f => f.on && ftPuede(f) && !ftRepetida(f));
+function ftEstado(f) {
+  if (f.hecho) return '<span class="chip green">✅ subida</span>';
+  if (f.subiendo) return '<span class="chip" style="background:var(--primary-bg);color:var(--primary)">subiendo…</span>';
+  if (f.error) return `<span class="chip red" title="${esc(f.error)}">${esc(String(f.error).slice(0, 40))}</span>`;
+  if (f.pesada) return '<span class="chip red">pesa más de 30 MB</span>';
+  if (!f.sku) return '<span class="chip red">escribí el código</span>';
+  if (f.existe === null) return '<span class="chip gray">buscando…</span>';
+  if (!f.existe) return '<span class="chip red" title="El nombre del archivo no empieza con un código que exista. Escribí el código en su casilla.">ese código no existe</span>';
+  if (!modoMaestro(f.sku)) return '<span class="chip gray" title="Hasta el corte las fotos se cargan en el Dragonfish">desde el 1-ene</span>';
+  if (ftRepetida(f)) return '<span class="chip red" title="Se guarda una sola foto por artículo: dejá tildada una">hay otra foto tildada para este código</span>';
+  if (f.tiene) return f.on ? '<span class="chip amber" title="Este artículo ya tiene foto: se cambia por esta">reemplaza la foto de hoy</span>' : '<span class="chip amber" title="Este artículo ya tiene foto. Tildala si querés cambiarla por esta">ya tiene foto · tildala para reemplazarla</span>';
+  if (!f.on) return FT.filas.some(x => x !== f && x.on && x.sku === f.sku) ? '<span class="chip gray" title="Ya hay otra foto tildada para este artículo: se guarda una sola">repetida · no se sube</span>' : '<span class="chip gray">no se sube</span>';
+  return '<span class="chip" style="background:var(--primary-bg);color:var(--primary)">lista</span>';
+}
+function ftPintar() {
+  const tb = document.getElementById('ft-cuerpo'), caja = document.getElementById('ft-caja'); if (!tb) return;
+  caja.style.display = FT.filas.length ? '' : 'none';
+  tb.innerHTML = FT.filas.map((f, i) => `<tr><td><input type="checkbox" ${f.on ? 'checked' : ''} ${ftPuede(f) && !FT.ocupado ? '' : 'disabled'} onclick="ftTilde(${i}, this.checked)" aria-label="Subir esta foto"></td>
+    <td><img class="ft-mini" src="${esc(f.url)}" alt=""></td><td><div class="ft-arch" title="${esc(f.nombre)}">${esc(f.nombre)}</div></td>
+    <td><input class="ft-cod" value="${esc(f.sku)}" maxlength="15" ${f.hecho || FT.ocupado ? 'disabled' : ''} onchange="ftCodigo(${i}, this.value)" aria-label="Código del artículo"></td>
+    <td class="mini">${esc(f.desc || '')}</td><td>${ftEstado(f)}</td></tr>`).join('');
+  ftResumen();
+}
+function ftResumen() {
+  const l = ftListas().length, hechas = FT.filas.filter(f => f.hecho).length, mal = FT.filas.filter(f => !f.hecho && (!f.sku || f.existe === false || f.pesada || f.error || ftRepetida(f))).length;
+  const r = document.getElementById('ft-resumen'), b = document.getElementById('ft-subir');
+  if (r) r.textContent = FT.filas.length ? `${FT.filas.length} foto${FT.filas.length === 1 ? '' : 's'} · ${l} para subir${mal ? ' · ' + mal + ' con algo para corregir' : ''}${hechas ? ' · ' + hechas + ' ya subida' + (hechas === 1 ? '' : 's') : ''}` : 'Todavía no hay fotos.';
+  if (b) { b.disabled = !l || FT.ocupado; b.textContent = l ? `📷 Subir ${l}` : '📷 Subir'; }
+}
+function ftTilde(i, on) { const f = FT.filas[i]; if (!f || FT.ocupado) return; f.on = !!on; f.error = null; ftPintar(); }
+function ftTodos(on) { if (FT.ocupado) return; for (const f of FT.filas) if (ftPuede(f)) f.on = on && !FT.filas.some(x => x !== f && x.on && x.sku === f.sku); ftPintar(); }
+async function ftCodigo(i, val) {   // se escribió el código a mano
+  const f = FT.filas[i]; if (!f || FT.ocupado) return;
+  f.sku = String(val || '').trim().toUpperCase(); f.error = null; f.desc = ''; f.tiene = false; f.on = false; f.existe = f.sku ? null : false;
+  ftPintar(); if (!f.sku) return;
+  try { const m = await ftBuscar([f.sku]); const c = m[f.sku]; f.existe = !!c; if (c) { f.desc = c.descripcion; f.tiene = c.tiene; f.on = ftPuede(f) && !f.tiene && !FT.filas.some(x => x !== f && x.on && x.sku === f.sku); } }
+  catch (e) { f.existe = false; f.error = errTxt(e); }
+  ftPintar();
+}
+async function ftSubir() {
+  if (FT.ocupado) return;
+  const l = ftListas(); if (!l.length) return toast('No hay fotos listas para subir.');
+  const rep = l.filter(f => f.tiene).length;
+  if (!confirm(`Se sube${l.length === 1 ? '' : 'n'} ${l.length} foto${l.length === 1 ? '' : 's'}${rep ? ` (${rep} reemplaza${rep === 1 ? '' : 'n'} la foto que el artículo tiene hoy)` : ''}.\n\n¿Seguimos?`)) return;
+  const reg = await registrarQuien('productos.editar', { accion: 'subir varias fotos', fotos: l.length, skus: l.slice(0, 30).map(f => f.sku) });
+  if (!reg) return;
+  FT.ocupado = true; let ok = 0;
+  for (const f of l) {
+    f.subiendo = true; f.error = null; ftPintar();
+    try {
+      let blob;
+      try { blob = await achicarFoto(f.file); } catch (_) { throw new Error('no pude abrir esa foto (si es HEIC de un iPhone, mandala como JPG)'); }
+      const objeto = `ficha/${f.sku.replace(/[^A-Za-z0-9._-]/g, '_')}-${Date.now()}.jpg`;
+      const up = await reg.db.storage.from('productos').upload(objeto, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+      if (up.error) throw up.error;
+      const { error } = await reg.db.rpc('productos_foto_guardar', { p_sku: f.sku, p_objeto: objeto, p_registro: reg.id || null });
+      if (error) throw error;
+      f.hecho = true; f.on = false; f.tiene = true; ok++;
+    } catch (e) { f.error = errTxt(e); }
+    f.subiendo = false;
+  }
+  FT.ocupado = false; ftPintar();
+  toast(`📷 ${ok} foto${ok === 1 ? '' : 's'} subida${ok === 1 ? '' : 's'}${ok < l.length ? ' · ' + (l.length - ok) + ' con error' : ''}`, ok < l.length ? 'error' : 'success');
+  if (ok && document.getElementById('content-buscar')?.classList.contains('active')) buscar();
+}
 // ───────────── Precargas de Clodi (1-dic-2026, JP: «que Clodi le arme todo … que le pregunte por los redondeos») ─────────────
 // Guía común: _shared/ACCIONES_CLODI.md. Clodi PREPARA; la persona revisa y graba con el botón del módulo (precios) o con
 // «Enviar» de la tarjeta (etiqueta). Nada de borrar, discontinuar ni aprobar.
@@ -4167,7 +4311,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=73"></script>
+<script src="manual.js?v=74"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
