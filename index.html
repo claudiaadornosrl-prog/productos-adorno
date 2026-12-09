@@ -3472,7 +3472,8 @@ const BIT = { lista: [], abierto: null };
 const bitEstado = a => (a.estado === 'programado' ? '<span class="chip amber">⏳ programado</span>' : a.estado === 'vigente' ? '<span class="chip green">✅ vigente</span>'
   : a.estado === 'cancelado' ? '<span class="chip gray">✖ cancelado</span>' : '<span class="chip" style="background:var(--primary-bg);color:var(--primary)">📥 para el Dragonfish</span>')
   + (a.es_prueba ? ' <span class="chip gray" title="Solo códigos de prueba (ZZPRUEBA…): el aviso le llegó solo a quien lo cargó">🧪 prueba</span>' : '');
-function bitQue(a) {
+function bitQue(a) { return esc(bitQueTxt(a)); }
+function bitQueTxt(a) {
   const campos = (a.campos || []).map(c => PR_TXT[c] || c).join(', ').toLowerCase();
   const p = [];
   if (a.modo === 'pegar') p.push('Pegado de Excel' + (campos ? ` (${campos})` : ''));
@@ -3481,7 +3482,7 @@ function bitQue(a) {
   else if (campos) p.push(`Sin %, cargado a mano (${campos})`);
   if (a.regla) p.push('venta por regla: ' + a.regla);
   if (a.redondeo) { const r = Number(a.redondeo), u = Math.abs(r); p.push((r < 0 ? 'para abajo' : 'para arriba') + (u > 1 ? ' a $ ' + u.toLocaleString('es-AR') : ' (el de la regla)')); }
-  return esc(p.join(' · ') || '—');
+  return p.join(' · ') || '—';
 }
 async function pintarBitacora() {
   const el = document.getElementById('pr-tabla'); if (!el) return;
@@ -3500,6 +3501,7 @@ async function pintarBitacora() {
       <td class="mini" data-valor="${esc(a.rige_desde || '')}">${a.estado === 'dragonfish' ? '—' : a.n_venta ? esc(fechaHora(a.rige_desde)) : '<span title="Solo costo o compra">—</span>'}${a.estado === 'cancelado' && a.cancelado_por ? `<div class="mini">canceló ${esc(nombreLindo(a.cancelado_por))}</div>` : ''}</td>
       <td>${bitEstado(a)}${a.n_errores ? ` <span class="chip red" title="Artículos que no se pudieron grabar (se ven en el detalle)">${a.n_errores} con error</span>` : ''}</td>
       <td class="acc"><button class="ib" onclick="bitDetalle(${a.id})" title="Ver los artículos" aria-label="Ver los artículos"><svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="ib" onclick="bitExcel(${a.id}, this)" title="Bajar a Excel: cada artículo con el precio de antes, el nuevo y el % de aumento" aria-label="Bajar a Excel"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         ${ed && a.estado === 'programado' ? `<button class="ib rojo" onclick="bitCancelar(${a.id})" title="Cancelar: la venta no cambia (costo y compra ya quedaron grabados)" aria-label="Cancelar"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></button>` : ''}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -3520,6 +3522,63 @@ async function bitDetalle(id) {
       ${cs.map(c => `<td class="num">${x[c + '_antes'] != null ? prMuestra(x[c + '_antes'], c) : '—'}</td><td class="num">${x[c] != null ? '<b>' + prMuestra(x[c], c) + '</b>' : '—'}</td><td class="num mini${difCl(x[c + '_antes'], x[c])}">${dif(x[c + '_antes'], x[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     ${errs.length ? `<div class="mini" style="margin-top:6px;color:var(--red)">No se grabaron: ${errs.map(e => esc((e.sku ? e.sku + ': ' : '') + e.error)).join(' · ')}</div>` : ''}</td>`;
   tr.after(det);
+}
+// (9-dic-2026, JP: «faltaría poner la opción de poder descargarlo en Excel, este cálculo donde figuran los precios
+// anteriores y el aumento») un .xlsx por modificación: arriba los datos de la bitácora y abajo la tabla del ojo (antes,
+// nuevo y % de cada lista), con punto de miles, filtros y el % como fórmula. SheetJS se carga recién la primera vez.
+let _sheetJS = null;
+function cargarSheetJS() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!_sheetJS) _sheetJS = new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.integrity = 'sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA=='; s.crossOrigin = 'anonymous'; s.onload = () => window.XLSX ? ok(window.XLSX) : mal(new Error('sin XLSX')); s.onerror = () => { _sheetJS = null; mal(new Error('no cargó')); }; document.head.appendChild(s); });
+  return _sheetJS;
+}
+const BIT_ESTADO_TXT = { programado: 'Programado (la venta todavía no rige)', vigente: 'Vigente', cancelado: 'Cancelado', dragonfish: 'Para el Dragonfish (bajado a Excel)' };
+async function bitExcel(id, btn) {
+  const a = BIT.lista.find(x => x.id === id); if (!a) return;
+  if (btn) btn.disabled = true;
+  try {
+    const [{ data, error }, X] = await Promise.all([sb.rpc('productos_aumento_detalle', { p_id: id }), cargarSheetJS().catch(() => null)]);
+    if (error) return avisoError(error);
+    if (!X) return toast('No se pudo cargar el armador de Excel: revisá internet y probá de nuevo.', 'error');
+    const its = data?.items || [];
+    if (!its.length) return toast('Esta modificación no tiene artículos para bajar.');
+    const cs = ['venta', 'costo', 'compra', 'costo_usd'].filter(c => its.some(x => x[c] != null));
+    const filas = [
+      ['Modificación de precios'],
+      ['Cargado', fechaHora(a.creado_at) + (a.creado_por ? ' · ' + (nombreLindo(a.creado_por) || a.creado_por) : '')],
+      ['Proveedor', a.proveedor_nombre || a.proveedor_codigo || '—'],
+      ['Qué se hizo', bitQueTxt(a)],
+      ['La venta rige', a.estado === 'dragonfish' || !a.n_venta ? '—' : fechaHora(a.rige_desde)],
+      ['Estado', (BIT_ESTADO_TXT[a.estado] || a.estado || '—') + (a.es_prueba ? ' · prueba (códigos ZZPRUEBA)' : '')],
+      [],
+    ];
+    const fCab = filas.length;   // fila (desde 0) de los títulos de la tabla
+    const cab = ['Código', 'Descripción'];
+    cs.forEach(c => cab.push(PR_TXT[c] + ' antes', PR_TXT[c] + ' nuevo', PR_TXT[c] + ' %'));
+    filas.push(cab);
+    its.forEach(x => { const r = [String(x.sku), x.descripcion || '']; cs.forEach(c => r.push(x[c + '_antes'] ?? null, x[c] ?? null, null)); filas.push(r); });
+    const ws = X.utils.aoa_to_sheet(filas);
+    const col = n => X.utils.encode_col(n);
+    its.forEach((x, i) => {
+      const fila = fCab + 1 + i, nroExcel = fila + 1;
+      ws[X.utils.encode_cell({ r: fila, c: 0 })] = { t: 's', v: String(x.sku) };   // el código siempre como texto (044010 no pierde el 0)
+      cs.forEach((c, k) => {
+        const cA = 2 + k * 3, an = x[c + '_antes'], nu = x[c];
+        const fmt = c === 'costo_usd' ? '#,##0.00' : '#,##0';
+        [an, nu].forEach((v, j) => { const ref = X.utils.encode_cell({ r: fila, c: cA + j }); if (v != null && ws[ref]) ws[ref].z = Number.isInteger(Number(v)) || c === 'costo_usd' ? fmt : '#,##0.00'; });
+        if (an > 0 && nu != null) ws[X.utils.encode_cell({ r: fila, c: cA + 2 })] = { t: 'n', v: nu / an - 1, f: `${col(cA + 1)}${nroExcel}/${col(cA)}${nroExcel}-1`, z: '0.0%' };
+      });
+    });
+    const ultima = fCab + its.length;
+    ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ultima, c: cab.length - 1 } });
+    ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: fCab, c: 0 }, e: { r: ultima, c: cab.length - 1 } }) };
+    ws['!cols'] = [{ wch: 14 }, { wch: 44 }].concat(cs.flatMap(c => [{ wch: 13 }, { wch: 13 }, { wch: 9 }]));
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws, 'Precios');
+    const prov = (a.proveedor_nombre || a.proveedor_codigo || 'varios').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40);
+    X.writeFile(wb, `precios ${prov} ${String(a.creado_at || '').slice(0, 10) || hoyAR()}.xlsx`);
+    toast(`📥 ${its.length} artículo${its.length === 1 ? '' : 's'} en el Excel, con el precio de antes, el nuevo y el %`, 'success');
+  } finally { if (btn) btn.disabled = false; }
 }
 async function bitCancelar(id) {
   const a = BIT.lista.find(x => x.id === id); if (!a) return;
@@ -4311,7 +4370,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=74"></script>
+<script src="manual.js?v=75"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>

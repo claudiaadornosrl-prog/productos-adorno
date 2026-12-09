@@ -152,6 +152,7 @@ function _manualSecciones() {
       pasos: [
         'Estados: ⏳ programado (la venta todavía no rige), ✅ vigente, ✖ cancelado y 📥 para el Dragonfish (hasta el 1-ene, cada vez que se baja a Excel una tabla con artículos para el Dragonfish queda anotada así; no se graba ni se avisa a los locales). 🧪 prueba = solo códigos ZZPRUEBA.',
         'El ojo muestra los artículos de esa modificación con el precio de antes, el nuevo y la diferencia de cada lista (columna «%»: en rojo si subió, en verde si bajó), y los que no se pudieron grabar.',
+        '📥 (al lado del ojo) baja esa modificación a Excel: arriba quién la cargó, el proveedor, qué se hizo y desde cuándo rige; abajo cada artículo con el precio de antes, el nuevo y el % de aumento de cada lista (venta, costo, compra), con filtros en los títulos. El código va como texto, así no pierde los ceros de adelante.',
         '✖ Cancelar (solo los programados): la venta no cambia. Costo y compra ya quedaron grabados al cargarlo y eso no se vuelve atrás. Si a los locales ya les había llegado el aviso, les llega otro diciendo que se canceló.',
       ],
     },
