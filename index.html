@@ -2706,6 +2706,10 @@ function prChipVenta() {   // con «Venta» tildado la regla de arriba no se usa
   sel.disabled = v;
   sel.title = v ? 'Con «Venta» tildado, la venta cambia el mismo %: la regla no se usa (salvo la que elijas en un artículo, en la columna «Regla»). Destildá «Venta» para que la venta salga de la regla.' : '';
 }
+// (14-dic-2026, JP: «el listado de proveedores del apartado Precios en orden alfabético, excepto Familia García Regueira, que
+// ese me lo dejás primero arriba de todo siempre») FGR = su código; vale para % Modificación y para la ventana de Reglas
+const prProvOrden = ps => { const es = p => String(p.codigo).trim().toUpperCase() === 'FGR' ? 0 : 1, nom = p => String(p.nombre || p.codigo).trim();
+  return (ps || []).slice().sort((a, b) => es(a) - es(b) || nom(a).localeCompare(nom(b), 'es', { sensitivity: 'base', numeric: true })); };
 function pintarFormPrecios() {
   const el = document.getElementById('pr-form'), v = ALTA.vocab; if (!el || !v) return;
   if (PR.modo === 'pct') {
@@ -2716,7 +2720,7 @@ function pintarFormPrecios() {
     const reglas = prOpcionesRegla();
     // (30-nov, JP: «que entre todo en un solo renglón», eligió la opción 2) píldoras con el título adentro, sin títulos arriba
     el.innerHTML = `<div class="pr-barra">
-      <label class="pil prov"><small data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «discont.»).">Proveedor</small><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${v.proveedores.map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''} title="Código ${esc(p.codigo)}">${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
+      <label class="pil prov"><small data-ayuda="Se arma la tabla con los artículos de ese proveedor (sin los discontinuados, salvo que prendas «discont.»).">Proveedor</small><select id="pr-prov" onchange="prProvElegido()"><option value="">— elegí —</option>${prProvOrden(v.proveedores).map(p => `<option value="${esc(p.codigo)}"${PR.prov?.codigo === p.codigo ? ' selected' : ''} title="Código ${esc(p.codigo)}">${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
       <label class="pil pct" title="La modificación. Con el signo %, es un porcentaje: 10% = suben 10 %, -5% = bajan 5 %. El número solo es un importe fijo en pesos que se le suma a cada precio: 1000 = suben $ 1.000, -500 = bajan $ 500. Se aplica a las listas que prendas al lado. Después se puede cambiar el % de cada artículo en la tabla. Vacío = la tabla sale con los precios nuevos en blanco, para cargar a mano los importes que pasó el proveedor (con «Compra → costo», el costo y la venta se calculan solos cuando cargás la compra)."><input id="pr-pct" placeholder="Modif." value="${PR.fijo != null ? esc(PR.fijo.toLocaleString('es-AR', { maximumFractionDigits: 2 })) : PR.pct == null || Number.isNaN(PR.pct) ? '' : esc(String(PR.pct).replace('.', ',')) + '%'}" oninput="prMiles(this)" onchange="prOpcion()" onkeydown="if(event.key==='Enter') armarPct()"></label>
       <div class="pil pr-campos"><small data-ayuda="A qué listas se aplica el %. «Compra → costo»: el % va a la lista de compra (precio contado) y el costo se calcula: compra menos el descuento del proveedor. «Venta»: la venta cambia el mismo % (la regla no se usa). Si no prendés «Venta», la venta sale de la regla (con el costo nuevo), o no se toca si elegís «Sin regla». Se puede prender solo «Venta» (cambia solo el precio de venta) o solo «Compra → costo».">a</small>${campos.map(c => `<button type="button" class="fchip${PR.campos.includes(c) ? ' on' : ''}" data-c="${c}" onclick="campoPrecio('${c}')">${PR_CHIP[c]}</button>`).join('')}</div>
       ${reglas ? `<label class="pil regla" title="Regla. Cómo sale el precio de venta nuevo cuando «Venta» no está prendido: la regla de precio calculada con el costo nuevo. Arranca en «La de cada artículo»: a cada uno se le aplica la suya (la más específica que le corresponde: proveedor, Nivel 3, 2, 1, o la general Costo × 3). Si elegís una regla de la lista (ordenadas por uso), vale esa para todos los artículos de la tabla; «Sin regla» no toca la venta. Con «Venta» prendido, la venta cambia el % y esta lista queda apagada. En la columna «Regla» de la tabla se ve y se cambia la de cada artículo. Las reglas se arman en 📐 Reglas."><select id="pr-regla" onchange="prOpcion()">${reglas}</select></label>` : ''}
@@ -3761,7 +3765,7 @@ function editarRegla(id) {
   el.innerHTML = `<div class="pr-form">
     <label style="min-width:150px;width:170px" title="El nombre corto que se ve en las listas y en la tabla de precios">Código<input id="rg-codigo" maxlength="20" value="${esc(r.codigo || '')}" placeholder="Ej.: FGR × 2,8"></label>
     <label style="flex:1;min-width:220px">Descripción<input id="rg-nombre" maxlength="80" value="${esc(r.nombre || '')}" placeholder="Ej.: Vajilla de FGR: costo × 2,8"></label>
-    <label>Proveedor<select id="rg-prov"><option value="">— todos —</option>${(v.proveedores || []).map(p => `<option value="${esc(p.codigo)}"${String(p.codigo).trim().toUpperCase() === provSel ? ' selected' : ''}>${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
+    <label>Proveedor<select id="rg-prov"><option value="">— todos —</option>${prProvOrden(v.proveedores).map(p => `<option value="${esc(p.codigo)}"${String(p.codigo).trim().toUpperCase() === provSel ? ' selected' : ''}>${esc(p.nombre || p.codigo)}</option>`).join('')}</select></label>
     <label>Nivel 1<select id="rg-grupo" onchange="rgGrupo()"><option value="">— todos —</option>${grupos.map(g => `<option value="${esc(g)}"${g === r.grupo ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
     <label>Nivel 2<select id="rg-cat"><option value="">— todas —</option></select></label>
     <label>Nivel 3<input id="rg-cla" maxlength="10" value="${esc(r.clasificacion || '')}" placeholder="opcional" style="min-width:110px;width:120px"></label>
@@ -4407,7 +4411,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=76"></script>
+<script src="manual.js?v=77"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
