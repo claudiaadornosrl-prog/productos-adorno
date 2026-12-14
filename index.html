@@ -522,6 +522,11 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--primary-bg); }
 .fchip:hover { border-color: var(--primary); color: var(--primary); }
 .fchip.on { background: var(--primary); border-color: var(--primary); color: white; font-weight: 600; }
 .fchip.limpiar { border-style: dashed; }
+/* (14-dic-2026) Precios: filtro y columna de stock */
+.pr-stockf { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .pr-stockf:empty { display: none; }
+.pr-stockf .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
+.pr-st { display: inline-block; min-width: 26px; text-align: center; border-radius: 999px; padding: 1px 8px; font-weight: 700; }
+.pr-st.si { background: #dcfce7; color: #14532d; } .pr-st.no { background: #fee2e2; color: #991b1b; }
 .vistas { display: inline-flex; gap: 2px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: white; }
 .vbtn { border: none; background: transparent; border-radius: 6px; padding: 4px 7px; cursor: pointer; color: var(--muted); display: flex; }
 .vbtn .ico { width: 16px; height: 16px; } .vbtn.on { background: var(--primary-bg); color: var(--primary); }
@@ -1165,6 +1170,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
           <div id="pr-resumen" class="pr-res"></div>
         </div>
         <div id="pr-form"></div>
+        <div id="pr-stockf" class="pr-stockf"></div>
         <div id="pr-barra-h" class="pr-barra-h" hidden><div></div></div>
       </div>
       <div id="pr-reglas"></div>
@@ -2798,12 +2804,12 @@ async function preciosActuales(skus) {
   for (let i = 0; i < u.length; i += 150) {
     const parte = u.slice(i, i + 150);
     const [a, c, l] = await Promise.all([
-      sb.from('stock_articulos').select('sku, descripcion, proveedor, precio, discontinuado').in('sku', parte),
+      sb.from('stock_articulos').select('local, sku, descripcion, proveedor, precio, discontinuado, stock').in('sku', parte),
       sb.from('productos_catalogo').select('sku, descripcion, proveedor_nombre, discontinuado, descuento_pct, temporada').in('sku', parte),
       prVeCosto() ? sb.from('stock_precios_listas').select('sku, lista, precio').in('sku', parte).in('lista', ['COSTO', 'COMPRA', 'COSTO_USD']) : Promise.resolve({ data: [] }),
     ]);
     const err = a.error || c.error || l.error; if (err) throw err;
-    for (const r of a.data || []) { const o = fila(r.sku); if (r.precio != null) o.venta = Math.max(o.venta ?? -Infinity, Number(r.precio)); o.desc = o.desc || r.descripcion; o.prov = o.prov || r.proveedor; o.disc = o.disc || !!r.discontinuado; }
+    for (const r of a.data || []) { const o = fila(r.sku); if (r.precio != null) o.venta = Math.max(o.venta ?? -Infinity, Number(r.precio)); o.desc = o.desc || r.descripcion; o.prov = o.prov || r.proveedor; o.disc = o.disc || !!r.discontinuado; (o.stocks = o.stocks || {})[r.local] = Number(r.stock) || 0; }
     for (const r of c.data || []) { const o = fila(r.sku); o.desc = r.descripcion || o.desc; o.prov = r.proveedor_nombre || o.prov; if (r.discontinuado != null) o.disc = !!r.discontinuado; if (r.descuento_pct != null) o.dto = Number(r.descuento_pct); o.bolsa = esBolsa(r.temporada); o.ficha = true; }
     for (const r of l.data || []) { const o = fila(r.sku); o[r.lista === 'COSTO' ? 'costo' : r.lista === 'COMPRA' ? 'compra' : 'costo_usd'] = Number(r.precio); }
     // (29-nov-2026, JP: «que la tabla de productos tenga imágenes también») la foto, la misma de la ficha y de la lista
@@ -3213,6 +3219,7 @@ function prFila(f, i, cs, conRegla) {
     <td class="pr-tilde"><input type="checkbox" aria-label="Aplicar a ${esc(f.sku)}" ${f.off ? '' : 'checked'} ${f.aplicado ? 'disabled' : ''} onclick="prTilde(${i}, this.checked)"></td>
     <td class="pr-foto clic" data-valor="${f.act.foto ? 'Con foto' : 'Sin foto'}" onclick="abrirFicha('${esc(f.sku)}')" title="Abrir la ficha">${f.act.foto ? `<img class="thumb" loading="lazy" src="${esc(f.act.foto)}" alt="">` : '<div class="thumb vacia">🖼</div>'}</td>
     <td class="clic" onclick="abrirFicha('${esc(f.sku)}')" title="${f.desc ? esc(f.desc) + ' · ' : ''}Abrir la ficha"><b>${esc(f.sku)}</b>${prJgMarca(f)}</td><td class="rec">${esc(f.desc || '—')}</td>
+    ${prStockCelda(f)}
     ${prBolsaCelda(f, i)}
     ${cs.map(c => prCeldas(f, i, c, bloq)).join('')}
     ${conRegla ? `<td class="pr-rcel" id="pr-r-${i}" data-valor="${esc(prReglaNombre(f))}">${prReglaCelda(f, i)}</td>` : ''}
@@ -3238,7 +3245,7 @@ function prReglaOcultaLaPrimeraVez() {
 // descripción; se muestra desde el embudito → Columnas y queda a la vista mientras se trabaja esa tabla (los recálculos no la
 // vuelven a esconder). Pasando el mouse por el código se lee la descripción. id de adorno-tablas: 'descripcion' (sin acento).
 const prDescOculta = () => prOcultarColumna('descripcion');
-const prSinResumen = () => { const r = document.getElementById('pr-resumen'); if (r) r.innerHTML = ''; prBarraH(); };
+const prSinResumen = () => { PR.verStock = ''; const r = document.getElementById('pr-resumen'), s = document.getElementById('pr-stockf'); if (r) r.innerHTML = ''; if (s) s.innerHTML = ''; prBarraH(); };
 // la barra horizontal de arriba: una copia de la de la tabla, las dos se mueven juntas; se esconde si la tabla entra entera
 let _prBH = null;
 function prBarraH() {
@@ -3280,6 +3287,31 @@ async function prBolsaCambiar(i, inp) {
   prActualizarFila(i); resumenPrecios();
   toast(`${lleva ? '🛍 ' : ''}${f.sku} ${lleva ? 'lleva bolsa' : 'sin bolsa'}: quedó grabado en su ficha`, 'success');
 }
+// (14-dic-2026, JP: «un filtro de mercadería con stock y sin stock … es importante que sepan qué cosas hay con stock y qué cosas
+// no en la tabla») columna «Stock» y tres píldoras arriba de la tabla. Con stock = hay en algún local; sin stock = cero o negativo
+// en los tres (el mismo criterio que «📭 Sin stock» de Artículos). El filtro solo esconde: lo tildado que no se ve se graba igual,
+// y por eso se avisa en el resumen, al grabar y al bajar el Excel.
+const PR_LOC = [['alcorta', 'Alcorta'], ['unicenter', 'Unicenter'], ['oficina', 'Oficina']];
+const prStock = f => !f.act.existe ? null : PR_LOC.reduce((s, [l]) => s + Math.max(0, f.act.stocks?.[l] || 0), 0);   // null = código que no existe
+const prStockVa = f => { const n = prStock(f); return !PR.verStock || (n != null && (PR.verStock === 'con' ? n > 0 : n <= 0)); };
+function prStockCelda(f) {
+  const n = prStock(f);
+  if (n == null) return '<td class="num" data-valor=""><span class="mini">—</span></td>';
+  const tit = PR_LOC.map(([l, t]) => `${t}: ${(f.act.stocks?.[l] || 0).toLocaleString('es-AR')}`).join(' · ');
+  return `<td class="num" data-valor="${n}" title="${esc(tit)}"><span class="pr-st ${n > 0 ? 'si' : 'no'}">${n.toLocaleString('es-AR')}</span></td>`;
+}
+function prStockVer(v) { PR.verStock = v; prStockAplicar(); resumenPrecios(); }
+function prStockAplicar() {
+  const el = document.getElementById('pr-stockf'); if (!el) return;
+  if (!PR.filas.length) { el.innerHTML = ''; return; }
+  const ns = PR.filas.map(prStock), con = ns.filter(n => n > 0).length, sin = ns.filter(n => n != null && n <= 0).length;
+  el.innerHTML = [['', 'Todos', PR.filas.length, 'Todos los artículos de la tabla'], ['con', '📦 Con stock', con, 'Los que tienen stock en algún local'], ['sin', '📭 Sin stock', sin, 'Los que están en cero o negativo en los tres locales']]
+    .map(([k, txt, n, tit]) => `<button class="fchip${(PR.verStock || '') === k ? ' on' : ''}" title="${tit}" aria-pressed="${(PR.verStock || '') === k}" onclick="prStockVer('${k}')">${txt} · ${n.toLocaleString('es-AR')}</button>`).join('');
+  PR.filas.forEach((f, i) => { const tr = document.getElementById('pr-f-' + i); if (tr) tr.style.display = prStockVa(f) ? '' : 'none'; });
+}
+// los que van (a grabar o al Excel) pero están escondidos por este filtro
+const prEscondidos = fs => PR.verStock ? fs.filter(f => !prStockVa(f)).length : 0;
+const prEscondidosTxt = n => `${n} ${n === 1 ? 'artículo tildado no se ve' : 'artículos tildados no se ven'} por el filtro «${PR.verStock === 'con' ? 'Con stock' : 'Sin stock'}»`;
 function pintarTablaPrecios() {
   const cs = PR.camposTabla, el = document.getElementById('pr-tabla'), conRegla = prConRegla();
   if (conRegla) prReglaOcultaLaPrimeraVez();
@@ -3287,12 +3319,14 @@ function pintarTablaPrecios() {
   el.innerHTML = `<div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
+      <th class="num" title="Stock de los tres locales sumados. Pasá el mouse por el número para ver cada local">Stock</th>
       <th class="pr-bolsa" title="Si lleva bolsa: a la venta por regla se le suma el importe de la bolsa (📐 Reglas). Prendé o apagá la llave y queda grabado en la ficha del artículo, para la próxima">Bolsa</th>
       ${cs.map(c => c === 'costo' && prCostoConDto()
         ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num pr-pct-th" title="Diferencia del costo en %, en rojo si sube y en verde si baja: sale sola de la compra nueva menos el descuento (no se cambia acá)">%</th>`
         : `<th class="num" title="${PR_TXT[c]} de hoy">${PR_CORTO[c]} hoy</th><th class="num" title="${PR_TXT[c]} nuevo">${PR_CORTO[c]} nuevo</th><th class="num pr-pct-th" title="Diferencia en %, en rojo si sube y en verde si baja: cambiala para darle otro % a ese artículo">%</th>`).join('')}
       ${conRegla ? '<th title="La regla de cada artículo (se puede cambiar) y la cuenta del precio de venta">Regla</th>' : ''}<th title="Qué va a pasar con cada artículo: cambia, sin cambio, no se aplica, 🔒 Dragonfish o un error; después de grabar, ✅ grabado o ⏳ la hora en que rige la venta">Estado</th></tr></thead>
     <tbody>${PR.filas.map((f, i) => prFila(f, i, cs, conRegla)).join('')}</tbody></table></div>`;
+  prStockAplicar();
   prTildeTodos();
   resumenPrecios();
   prBarraH();
@@ -3389,13 +3423,13 @@ const prAhoraLocal = () => { const d = new Date(Date.now() - 3 * 3600e3); return
 function resumenPrecios() {
   const el = document.getElementById('pr-resumen'); if (!el) return;
   const { items, raros } = prParaGrabar();
-  const conCambio = PR.filas.filter(prParaAplicar);
+  const conCambio = PR.filas.filter(prParaAplicar), esc2 = prEscondidos(conCambio);
   const dragon = conCambio.filter(f => !modoMaestro(f.sku)).length, err = PR.filas.filter(f => f.error || PR.camposTabla.some(c => Number.isNaN(f.nuevo[c]))).length;
   const graba = PR.filas.filter(f => f.aplicado).length, off = PR.filas.filter(f => f.off && !f.aplicado).length;
   const venta = PR.camposTabla.includes('venta');
   const costoRaro = prCostoConDto() ? PR.filas.filter(prCostoRaro).length : 0;
   const cargar = PR.filas.filter(f => !f.off && prParaCargar(f)).length;
-  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
+  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${esc2 ? ` · <span class="pr-raro" title="El filtro solo esconde: lo tildado se graba y va al Excel aunque no se vea. Para dejarlos afuera, elegí la otra píldora y destildá todos con la casilla del título.">⚠ ${prEscondidosTxt(esc2)}</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
     ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">Rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
     <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar los artículos tildados que cambian de precio, en el formato del importador del Dragonfish (código, precio, costo, compra y vigencia). Queda anotado en la bitácora">📥 Excel</button>
     <button class="pill-pri" onclick="aplicarPrecios()" ${items.length ? '' : 'disabled'}>✅ Grabar ${items.length}</button></div>`;
@@ -3415,7 +3449,8 @@ async function aplicarPrecios() {
   const cuando = rige ? fechaHora(rige) : null;
   const txtVenta = !conVenta ? '' : rige ? `\n\nLa venta empieza a regir el ${cuando}${soloVenta ? '' : '; costo y compra se graban ya'}. A las empleadas de los locales les llega un aviso ahora y otro a esa hora.`
     : '\n\nLa venta cambia ya en los tres locales (el POS la toma solo en unos minutos) y a las empleadas de los locales les llega un aviso.';
-  if (!confirm(`Se graban los precios nuevos de ${items.length} artículo${items.length === 1 ? '' : 's'}.${txtVenta}${raros ? `\n\n⚠ ${raros} cambian más de 50 %: revisalos antes de seguir.` : ''}\n\n¿Seguimos?`)) return;
+  const ocu = prEscondidos(idx.map(i => PR.filas[i]));
+  if (!confirm(`Se graban los precios nuevos de ${items.length} artículo${items.length === 1 ? '' : 's'}.${ocu ? `\n\n⚠ ${prEscondidosTxt(ocu)} y también se ${ocu === 1 ? 'graba' : 'graban'}.` : ''}${txtVenta}${raros ? `\n\n⚠ ${raros} cambian más de 50 %: revisalos antes de seguir.` : ''}\n\n¿Seguimos?`)) return;
   const reg = await registrarQuien('productos.precio', { accion: 'modificación de precios', modo: PR.modo, proveedor: PR.prov?.codigo || null, articulos: items.length, rige_desde: rige, skus: items.slice(0, 30).map(x => x.sku) });
   if (!reg) return;
   const { data, error } = await reg.db.rpc('productos_aumento_grabar', { p: Object.assign(prCabecera(), { rige_desde: rige, items }), p_registro: reg.id || null });
@@ -3442,6 +3477,8 @@ function bajarPreciosExcel() {
   if (!tildados.length) return toast('No hay ningún artículo tildado.');
   const filas = tildados.filter(f => prCambios(f).length > 0);
   if (!filas.length) return toast('Ningún artículo tildado cambia de precio: no hay nada para bajar.');
+  const ocu = prEscondidos(filas);
+  if (ocu && !confirm(`⚠ ${prEscondidosTxt(ocu)} y también ${ocu === 1 ? 'va' : 'van'} al Excel.\n\n¿Seguimos?`)) return;
   const val = (f, c) => { const n = PR.camposTabla.includes(c) && prValido(f.nuevo[c]) ? f.nuevo[c] : f.act[c]; return prValido(n) ? String(prRed(n, c)).replace('.', ',') : ''; };
   const rv = (document.getElementById('pr-rige')?.value || PR.rige || '').trim();
   const d = rv ? rv.slice(0, 10).split('-') : hoyAR().split('-');
@@ -4370,7 +4407,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=75"></script>
+<script src="manual.js?v=76"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
