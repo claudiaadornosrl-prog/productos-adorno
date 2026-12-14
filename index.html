@@ -525,6 +525,7 @@ tr.clic { cursor: pointer; } tr.clic:hover td { background: var(--primary-bg); }
 /* (14-dic-2026) Precios: filtro y columna de stock */
 .pr-stockf { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .pr-stockf:empty { display: none; }
 .pr-stockf .fchip:not(.on) { color: var(--text); border-color: #94a3b8; }
+.pr-tabla th.pr-stk, .pr-tabla td.pr-stk { text-align: center; }
 .pr-st { display: inline-block; min-width: 26px; text-align: center; border-radius: 999px; padding: 1px 8px; font-weight: 700; }
 .pr-st.si { background: #dcfce7; color: #14532d; } .pr-st.no { background: #fee2e2; color: #991b1b; }
 .vistas { display: inline-flex; gap: 2px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: white; }
@@ -3300,9 +3301,9 @@ const prStock = f => !f.act.existe ? null : PR_LOC.reduce((s, [l]) => s + Math.m
 const prStockVa = f => { const n = prStock(f); return !PR.verStock || (n != null && (PR.verStock === 'con' ? n > 0 : n <= 0)); };
 function prStockCelda(f) {
   const n = prStock(f);
-  if (n == null) return '<td class="num" data-valor=""><span class="mini">—</span></td>';
+  if (n == null) return '<td class="num pr-stk" data-valor=""><span class="mini">—</span></td>';
   const tit = PR_LOC.map(([l, t]) => `${t}: ${(f.act.stocks?.[l] || 0).toLocaleString('es-AR')}`).join(' · ');
-  return `<td class="num" data-valor="${n}" title="${esc(tit)}"><span class="pr-st ${n > 0 ? 'si' : 'no'}">${n.toLocaleString('es-AR')}</span></td>`;
+  return `<td class="num pr-stk" data-valor="${n}" title="${esc(tit)}"><span class="pr-st ${n > 0 ? 'si' : 'no'}">${n.toLocaleString('es-AR')}</span></td>`;
 }
 function prStockVer(v) { PR.verStock = v; prStockAplicar(); resumenPrecios(); }
 function prStockAplicar() {
@@ -3323,7 +3324,7 @@ function pintarTablaPrecios() {
   el.innerHTML = `<div style="overflow-x:auto"><table class="compacta pr-tabla" data-tt-clave="productos-precios"><thead><tr>
       <th class="pr-tilde"><input type="checkbox" id="pr-todos" title="Tildar o destildar todos los que se ven" aria-label="Todos" onclick="prTodos(this.checked)"></th>
       <th class="pr-foto" title="La foto del artículo: tocala para abrir la ficha">Foto</th><th>Código</th><th>Descripción</th>
-      <th class="num" title="Stock de los tres locales sumados. Pasá el mouse por el número para ver cada local">Stock</th>
+      <th class="num pr-stk" title="Stock de los tres locales sumados. Pasá el mouse por el número para ver cada local">Stock</th>
       <th class="pr-bolsa" title="Si lleva bolsa: a la venta por regla se le suma el importe de la bolsa (📐 Reglas). Prendé o apagá la llave y queda grabado en la ficha del artículo, para la próxima">Bolsa</th>
       ${cs.map(c => c === 'costo' && prCostoConDto()
         ? `<th class="num" title="Descuento del proveedor: el costo es la compra (contado) menos este descuento">Dto.</th><th class="num" title="Costo de hoy">Cto. hoy</th><th class="num" title="Costo nuevo = compra nueva − descuento">Cto. nuevo</th><th class="num pr-pct-th" title="Diferencia del costo en %, en rojo si sube y en verde si baja: sale sola de la compra nueva menos el descuento (no se cambia acá)">%</th>`
