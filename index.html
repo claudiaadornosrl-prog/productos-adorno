@@ -3584,7 +3584,14 @@ async function bitExcel(id, btn) {
     if (!X) return toast('No se pudo cargar el armador de Excel: revisá internet y probá de nuevo.', 'error');
     const its = data?.items || [];
     if (!its.length) return toast('Esta modificación no tiene artículos para bajar.');
-    const cs = ['venta', 'costo', 'compra', 'costo_usd'].filter(c => its.some(x => x[c] != null));
+    // (15-dic-2026, JP: «las columnas con los cálculos entre precio y precio: cómo se calculó el costo en relación a la compra y la
+    // venta en relación al costo») van en el orden de la cuenta: compra → Dto. (costo vs compra) → costo → ×  (venta ÷ costo) → venta
+    const cs = ['compra', 'costo', 'venta', 'costo_usd'].filter(c => its.some(x => x[c] != null));
+    const calc = [];   // { tras: grupo detrás del que va, de, a, tit, tipo }
+    if (cs.includes('compra') && cs.includes('costo')) calc.push({ tras: 'compra', de: 'compra', a: 'costo', tit: 'Dto. compra → costo', tipo: 'dto' });
+    if (cs.includes('costo') && cs.includes('venta')) calc.push({ tras: 'costo', de: 'costo', a: 'venta', tit: 'Venta ÷ costo', tipo: 'mult' });
+    const pos = {}; let n0 = 2; const grupos = [];
+    cs.forEach(c => { pos[c] = n0; n0 += 3; grupos.push(c); calc.filter(k => k.tras === c).forEach(k => { k.col = n0++; grupos.push(k); }); });
     const filas = [
       ['Modificación de precios'],
       ['Cargado', fechaHora(a.creado_at) + (a.creado_por ? ' · ' + (nombreLindo(a.creado_por) || a.creado_por) : '')],
@@ -3596,16 +3603,24 @@ async function bitExcel(id, btn) {
     ];
     const fCab = filas.length;   // fila (desde 0) de los títulos de la tabla
     const cab = ['Código', 'Descripción'];
-    cs.forEach(c => cab.push(PR_TXT[c] + ' antes', PR_TXT[c] + ' nuevo', PR_TXT[c] + ' %'));
+    grupos.forEach(c => typeof c === 'string' ? cab.push(PR_TXT[c] + ' antes', PR_TXT[c] + ' nuevo', PR_TXT[c] + ' %') : cab.push(c.tit));
     filas.push(cab);
-    its.forEach(x => { const r = [String(x.sku), x.descripcion || '']; cs.forEach(c => r.push(x[c + '_antes'] ?? null, x[c] ?? null, null)); filas.push(r); });
+    its.forEach(x => { const r = [String(x.sku), x.descripcion || '']; grupos.forEach(c => typeof c === 'string' ? r.push(x[c + '_antes'] ?? null, x[c] ?? null, null) : r.push(null)); filas.push(r); });
     const ws = X.utils.aoa_to_sheet(filas);
     const col = n => X.utils.encode_col(n);
     its.forEach((x, i) => {
       const fila = fCab + 1 + i, nroExcel = fila + 1;
       ws[X.utils.encode_cell({ r: fila, c: 0 })] = { t: 's', v: String(x.sku) };   // el código siempre como texto (044010 no pierde el 0)
-      cs.forEach((c, k) => {
-        const cA = 2 + k * 3, an = x[c + '_antes'], nu = x[c];
+      // las dos cuentas, con los precios nuevos (o el de hoy si ese no cambió): Dto. = 1 − costo ÷ compra; × = venta ÷ costo
+      calc.forEach(k => {
+        const v = p => x[p] ?? x[p + '_antes'], de = v(k.de), a = v(k.a); if (!(de > 0) || a == null) return;
+        const ref = p => `${col(x[p] != null ? pos[p] + 1 : pos[p])}${nroExcel}`;
+        ws[X.utils.encode_cell({ r: fila, c: k.col })] = k.tipo === 'dto'
+          ? { t: 'n', v: 1 - a / de, f: `1-${ref(k.a)}/${ref(k.de)}`, z: '0.0%' }
+          : { t: 'n', v: a / de, f: `${ref(k.a)}/${ref(k.de)}`, z: '"×"0.00' };
+      });
+      cs.forEach(c => {
+        const cA = pos[c], an = x[c + '_antes'], nu = x[c];
         const fmt = c === 'costo_usd' ? '#,##0.00' : '#,##0';
         [an, nu].forEach((v, j) => { const ref = X.utils.encode_cell({ r: fila, c: cA + j }); if (v != null && ws[ref]) ws[ref].z = Number.isInteger(Number(v)) || c === 'costo_usd' ? fmt : '#,##0.00'; });
         if (an > 0 && nu != null) ws[X.utils.encode_cell({ r: fila, c: cA + 2 })] = { t: 'n', v: nu / an - 1, f: `${col(cA + 1)}${nroExcel}/${col(cA)}${nroExcel}-1`, z: '0.0%' };
@@ -3614,12 +3629,12 @@ async function bitExcel(id, btn) {
     const ultima = fCab + its.length;
     ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: ultima, c: cab.length - 1 } });
     ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: fCab, c: 0 }, e: { r: ultima, c: cab.length - 1 } }) };
-    ws['!cols'] = [{ wch: 14 }, { wch: 44 }].concat(cs.flatMap(c => [{ wch: 13 }, { wch: 13 }, { wch: 9 }]));
+    ws['!cols'] = [{ wch: 14 }, { wch: 44 }].concat(grupos.flatMap(c => typeof c === 'string' ? [{ wch: 13 }, { wch: 13 }, { wch: 9 }] : [{ wch: 15 }]));
     const wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, ws, 'Precios');
     const prov = (a.proveedor_nombre || a.proveedor_codigo || 'varios').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 40);
     X.writeFile(wb, `precios ${prov} ${String(a.creado_at || '').slice(0, 10) || hoyAR()}.xlsx`);
-    toast(`📥 ${its.length} artículo${its.length === 1 ? '' : 's'} en el Excel, con el precio de antes, el nuevo y el %`, 'success');
+    toast(`📥 ${its.length} artículo${its.length === 1 ? '' : 's'} en el Excel, con el precio de antes, el nuevo, el % y las cuentas`, 'success');
   } finally { if (btn) btn.disabled = false; }
 }
 async function bitCancelar(id) {
@@ -4412,7 +4427,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=77"></script>
+<script src="manual.js?v=78"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
