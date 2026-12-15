@@ -3597,6 +3597,36 @@ async function bitExcel(id, btn) {
       (s.data || []).forEach(r => { stk[r.sku] = (stk[r.sku] || 0) + Math.max(0, Number(r.stock) || 0); });
       (c.data || []).forEach(r => { bol[r.sku] = esBolsa(r.temporada); });
     }
+    // (15-dic-2026, JP: «no veo que haya aplicado bolsa ni redondeo en la nota») la bitácora guarda la regla de toda la
+    // modificación (o «la de cada artículo») y el redondeo de arriba (vacío = el de cada regla), pero no la regla, la bolsa ni el
+    // redondeo de cada artículo: se rearma la cuenta con las reglas, la bolsa y la regla que le toca a cada uno HOY, y si da la
+    // venta que quedó grabada se muestra entera; si no da, se dice.
+    let sugs = {};
+    if (cs.includes('venta') && cs.includes('costo')) {
+      if (!RG.datos) await cargarReglas().catch(() => null);
+      if (a.regla_clave === 'auto' && a.proveedor_codigo) {
+        const r = await sb.rpc('productos_sugeridos', { p: { proveedor_codigo: a.proveedor_codigo, discontinuados: true, limite: 6000 } });
+        for (const s of (r.data && r.data.filas) || []) sugs[s.sku] = s.sugerencia || null;
+      }
+    }
+    const reglaDe = sku => { const rs = RG.datos?.reglas || [];
+      if (a.regla_clave && a.regla_clave.startsWith('r:')) return rs.find(r => 'r:' + r.id === a.regla_clave) || null;
+      const s = sugs[sku]; return s?.regla_id ? rs.find(r => r.id === s.regla_id) || null : null; };
+    const bolsaImp = (() => { const b = RG.datos?.bolsa; if (!b) return 0;
+      const h = (b.historia || []).filter(x => x.creado_at && x.creado_at <= a.creado_at).sort((p, q) => q.creado_at.localeCompare(p.creado_at))[0];
+      return Number(h ? h.importe : b.importe) || 0; })();
+    const cuentaVenta = (x, co) => {
+      const r = reglaDe(x.sku); if (!r || r.base === 'costo_usd' || !(co > 0)) return null;
+      const tr = (r.tramos || []).map(z => ({ desde: Number(z.desde) || 0, mult: Number(z.mult) }));
+      let mult = tr.length ? tr[0].mult : null, mejor = -Infinity;
+      for (const z of tr) if (z.desde <= co && z.desde > mejor) { mejor = z.desde; mult = z.mult; }
+      if (!(mult > 0)) return null;
+      const bolsa = bol[x.sku] ? bolsaImp : 0, bruto = Math.round((co * mult + bolsa) * 100) / 100, u = Number(a.redondeo) || Number(r.redondeo) || 1;
+      const arriba = arribaA(bruto, u), abajo = abajoA(bruto, u), dir = Number(x.venta) === arriba ? 'para arriba' : Number(x.venta) === abajo ? 'para abajo' : null;
+      const pasos = `Regla ${rgCod(r)}: costo ${pz(co)} × ${mult.toLocaleString('es-AR', { maximumFractionDigits: 4 })}${bolsa ? ` + bolsa ${pz(bolsa)}` : ' (sin bolsa)'} = ${pz(bruto)}`;
+      return dir ? `${pasos} → ${u > 1 ? `redondeado ${dir} a ${pz(u)}` : 'sin redondeo'} = venta ${pz(x.venta)}`
+        : `${pasos} → ${u > 1 ? `redondeado a ${pz(u)}: ${pz(arriba)}` : pz(bruto)}.\nNo da la venta grabada (${pz(x.venta)}): se cambió a mano o la regla, la bolsa o el redondeo eran otros ese día.`;
+    };
     const filas = [
       ['Modificación de precios'],
       ['Cargado', fechaHora(a.creado_at) + (a.creado_por ? ' · ' + (nombreLindo(a.creado_por) || a.creado_por) : '')],
@@ -3637,7 +3667,7 @@ async function bitExcel(id, btn) {
         ? `Compra ${pz(cp)} − ${(Math.round((1 - x.costo / cp) * 1000) / 10).toLocaleString('es-AR')} % de descuento del proveedor = costo ${pz(x.costo)}`
         : `Costo ${pz(x.costo)} (sin precio de compra para calcularlo)`);
       if (cs.includes('venta') && x.venta != null) nota(cel(pos.venta + 1), co > 0
-        ? `Costo ${pz(co)} × ${(Math.round(x.venta / co * 100) / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 })} = venta ${pz(x.venta)}${regla ? '\n' + regla : ''}`
+        ? cuentaVenta(x, co) || `Costo ${pz(co)} × ${(Math.round(x.venta / co * 100) / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 })} = venta ${pz(x.venta)}${regla ? '\n' + regla : ''}`
         : `Venta ${pz(x.venta)} (sin costo para calcularla)`);
     });
     const ultima = fCab + its.length;
@@ -4441,7 +4471,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=79"></script>
+<script src="manual.js?v=80"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
