@@ -3612,15 +3612,18 @@ async function bitExcel(id, btn) {
     // redondeo de cada artículo: se rearma la cuenta con las reglas, la bolsa y la regla que le toca a cada uno HOY, y si da la
     // venta que quedó grabada se muestra entera; si no da, se dice.
     let sugs = {};
+    // productos_aumentos_listar no trae regla_clave: sale de la detalle o, si no, del nombre de la regla
+    const clave = data?.aumento?.regla_clave || a.regla_clave || (/cada art/i.test(a.regla || '') ? 'auto' : null);
     if (cs.includes('venta') && cs.includes('costo')) {
       if (!RG.datos) await cargarReglas().catch(() => null);
-      if (a.regla_clave === 'auto' && a.proveedor_codigo) {
+      if (clave === 'auto' && a.proveedor_codigo) {
         const r = await sb.rpc('productos_sugeridos', { p: { proveedor_codigo: a.proveedor_codigo, discontinuados: true, limite: 6000 } });
         for (const s of (r.data && r.data.filas) || []) sugs[s.sku] = s.sugerencia || null;
       }
     }
     const reglaDe = sku => { const rs = RG.datos?.reglas || [];
-      if (a.regla_clave && a.regla_clave.startsWith('r:')) return rs.find(r => 'r:' + r.id === a.regla_clave) || null;
+      if (clave && clave.startsWith('r:')) return rs.find(r => 'r:' + r.id === clave) || null;
+      if (!clave && a.regla) return rs.find(r => rgCod(r) === a.regla || r.nombre === a.regla) || null;
       const s = sugs[sku]; return s?.regla_id ? rs.find(r => r.id === s.regla_id) || null : null; };
     const bolsaImp = (() => { const b = RG.datos?.bolsa; if (!b) return 0;
       const h = (b.historia || []).filter(x => x.creado_at && x.creado_at <= a.creado_at).sort((p, q) => q.creado_at.localeCompare(p.creado_at))[0];
