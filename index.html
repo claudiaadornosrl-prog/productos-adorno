@@ -3405,7 +3405,17 @@ const prParaCargar = f => prEnBlanco() && !f.aplicado && !PR.camposTabla.some(c 
 const prParaAplicar = f => !f.off && !f.error && !f.aplicado && !PR.camposTabla.some(c => Number.isNaN(f.nuevo[c])) && prCambios(f).length > 0;
 const prItem = f => { const ch = prCambios(f), antes = {}, nuevo = {};
   ch.forEach(c => { antes[c] = f.act[c] ?? null; nuevo[c] = f.nuevo[c]; });
-  return { sku: f.sku, descripcion: f.desc || null, antes, nuevo }; };
+  return { sku: f.sku, descripcion: f.desc || null, antes, nuevo, cuenta: prCuentaGuardar(f) }; };
+// (15-dic-2026, JP: «Sí, guardalo») con cada artículo queda en la bitácora cómo salió: regla, multiplicador, bolsa, redondeo,
+// si la venta se cambió a mano y el descuento del proveedor; el Excel de la Bitácora arma la nota con esto
+function prCuentaGuardar(f) {
+  const s = f.sug, o = {};
+  if (s && s.sugerido) Object.assign(o, { regla: s.regla || null, base: s.base || null, mult: s.mult ?? null, dolar: s.dolar ? Number(s.dolar.venta) || null : null,
+    valor_base: s.valor_base ?? null, bolsa: s.bolsa || null, bruto: s.bruto ?? null, redondeo: s.redondeo ?? null, abajo: !!s.abajo, sugerido: s.sugerido });
+  if (f.mano.venta) o.mano = true;
+  if (prCostoCalculado(f) && f.act.compra > 0 && !f.mano.costo) o.dto = prDto(f);
+  return Object.keys(o).length ? o : null;
+}
 function prParaGrabar() {
   const items = [], idx = []; let raros = 0;
   PR.filas.forEach((f, i) => {
@@ -3616,6 +3626,14 @@ async function bitExcel(id, btn) {
       const h = (b.historia || []).filter(x => x.creado_at && x.creado_at <= a.creado_at).sort((p, q) => q.creado_at.localeCompare(p.creado_at))[0];
       return Number(h ? h.importe : b.importe) || 0; })();
     const cuentaVenta = (x, co) => {
+      const g = x.cuenta;   // la cuenta guardada al grabar (desde el 15-dic-2026)
+      if (g && g.sugerido) {
+        const base = g.base === 'costo_usd' ? `costo US$ ${Number(g.valor_base).toLocaleString('es-AR', { maximumFractionDigits: 2 })} × ${Number(g.mult).toLocaleString('es-AR', { maximumFractionDigits: 4 })} × dólar ${pz(g.dolar)}`
+          : `costo ${pz(g.valor_base ?? co)} × ${Number(g.mult).toLocaleString('es-AR', { maximumFractionDigits: 4 })}`;
+        const txt = `Regla ${g.regla}: ${base}${g.bolsa ? ` + bolsa ${pz(g.bolsa)}` : ' (sin bolsa)'} = ${pz(g.bruto)} → ${Number(g.redondeo) > 1 ? `redondeado ${g.abajo ? 'para abajo' : 'para arriba'} a ${pz(g.redondeo)}` : 'sin redondeo'} = ${pz(g.sugerido)}`;
+        return Number(g.sugerido) === Number(x.venta) && !g.mano ? txt.replace(/= (\$ [^=]*)$/, '= venta $1') : `${txt}\nLa venta se cambió a mano: quedó en ${pz(x.venta)}.`;
+      }
+      if (g && g.mano) return `Venta cargada a mano: ${pz(x.venta)} (costo ${pz(co)} × ${(Math.round(x.venta / co * 100) / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 })})`;
       const r = reglaDe(x.sku); if (!r || r.base === 'costo_usd' || !(co > 0)) return null;
       const tr = (r.tramos || []).map(z => ({ desde: Number(z.desde) || 0, mult: Number(z.mult) }));
       let mult = tr.length ? tr[0].mult : null, mejor = -Infinity;
@@ -4471,7 +4489,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=80"></script>
+<script src="manual.js?v=81"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
