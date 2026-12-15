@@ -822,6 +822,23 @@ input.sw:disabled { opacity: .45; cursor: default; }
   padding: 10px 14px; border-radius: 14px; box-shadow: 0 8px 28px rgba(15,23,42,.28); pointer-events: none; white-space: pre-line; text-transform: none; letter-spacing: 0; }
 .empty { padding: 50px 20px; text-align: center; color: var(--muted); background: white; border-radius: 10px; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 12px 20px; border-radius: 8px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 1000; }
+/* (15-dic-2026, JP) Tablas de Stock desde el alta y la ficha */
+.tb-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 12px; align-items: end; }
+.tb-form label { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; flex-direction: column; gap: 4px; }
+.tb-form input, .tb-form select { border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-family: inherit; background: white; }
+.tb-nueva { display: contents; }
+.tb-acc { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+#ov-tb { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 600; display: flex; align-items: flex-start; justify-content: center; padding: 20px 10px; overflow: auto; }
+#ov-tb .box { background: #fff; border-radius: 22px; width: 100%; max-width: 1200px; padding: 18px; box-shadow: 0 20px 50px rgba(15,23,42,.35); }
+#ov-tb .tb-cab { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+#ov-tb .tb-cab h3 { margin: 0; flex: 1; }
+#ov-tb .tb-wrap { max-height: 68vh; overflow: auto; border-radius: 14px; border: 1px solid var(--border); }
+#ov-tb table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#ov-tb thead th { position: sticky; top: 0; background: #1e3a5f; color: #fff; text-align: left; padding: 8px; z-index: 1; }
+#ov-tb tbody tr:nth-child(even) { background: var(--gray-light); }
+#ov-tb td { padding: 6px 8px; vertical-align: middle; }
+#ov-tb td select { border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font: inherit; max-width: 260px; }
+#ov-tb .num { text-align: right; }
 .toast.error { background: var(--red); } .toast.success { background: var(--green); }
 .card { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
 .card h3 { margin: 0 0 8px; font-size: 15px; }
@@ -1107,6 +1124,7 @@ input.sw:focus-visible { outline: 3px solid rgba(3,105,161,.35); outline-offset:
         <button class="fchip" data-f="con_equivalencia" onclick="toggleFiltro('con_equivalencia')" title="Tienen código de proveedor equivalente">🔗 Con equivalencia</button>
         <button class="fchip" data-f="sin_categoria" onclick="toggleFiltro('sin_categoria')" title="Les falta el Nivel 1 o el Nivel 2. Salen del más nuevo al más viejo, con la fecha de alta, para encontrar rápido lo que se cargó hace poco y falta completar">🏷 Sin categoría</button>
         <button class="fchip" data-f="sin_ficha" onclick="toggleFiltro('sin_ficha')" title="Tienen stock en el Dragonfish pero no ficha en el catálogo">👻 Sin ficha</button>
+        <button class="fchip" id="pf-tablas" style="display:none" onclick="abrirSinTabla()" title="Artículos con stock que parecen ir en una tabla de Stock (toallas, sábanas, pantallas…) y todavía no tienen fila">📊 Sin tabla</button>
         <button class="fchip" data-f="etq_sin" onclick="toggleFiltro('etq_sin')" title="Artículos que no se etiquetan (por ejemplo, lo de acrílico)">🚫 Sin etiqueta</button>
         <button class="fchip" data-f="etq_rfid" onclick="toggleFiltro('etq_rfid')" title="Artículos que llevan etiqueta RFID">📡 Etiqueta RFID</button>
         <button class="fchip" id="pf-pedido" data-f="con_pedido" style="display:none" onclick="toggleFiltro('con_pedido')" title="Artículos con un pedido de modificación sin resolver (los que se ven en amarillo)">💬 Con pedido</button>
@@ -1269,6 +1287,7 @@ const FUNC_PROD = {
   'productos.editar': 'Editar la ficha de un artículo, darlo de baja o reactivarlo',
   'productos.precio': 'Cambiar precios de venta, costo y compra (uno o en bloque)',
   'stock.operar_otros_locales': 'Decidir en nombre de otro local',
+  'stock.listas_editar': 'Armar las tablas de Stock (qué artículo va en qué fila)',
 };
 const PERM_LOCAL = { alcorta: 'Alcorta', unicenter: 'Unicenter', oficina: 'Oficina' };
 let PERM = null, MIS_LOCALES = [];
@@ -1648,6 +1667,7 @@ async function init() {
   for (const k of Object.keys(TABS_PROD)) { const b = document.getElementById('tab-' + k); if (b) b.style.display = tabVisible(k) ? '' : 'none'; }
   const bn = document.getElementById('al-nuevo-btn'); if (bn) bn.style.display = veo('productos.altas_cargar') ? '' : 'none';
   const bc = document.getElementById('al-csv'); if (bc) bc.style.display = veo('productos.altas_exportar') ? '' : 'none';
+  { const bt = document.getElementById('pf-tablas'); if (bt) bt.style.display = tbEdita() ? '' : 'none'; }
   if (!(permiso('productos.buscar') === 'h' || PERM_VISTO.has('productos.buscar'))) {
     if (permiso('productos.buscar') === 'a') {
       document.getElementById('p-lista').innerHTML = `<div class="empty">Para ${esc(FUNC_PROD['productos.buscar'])} hace falta la autorización de alguien que tenga ese permiso.<br><br><button class="btn" style="border-radius:999px" onclick="puedeVer('productos.buscar').then(ok => { if (ok) init(); })">Pedir autorización</button></div>`;
@@ -1926,6 +1946,10 @@ function pintarFicha() {
         </div>` : `<p class="mini">${maestro ? 'Todavía no tiene ficha: tocá ✏️ Editar para completarla.' : 'Todavía no está en el catálogo sincronizado (corre con sync_mercaderia.py).'}</p>`}
       </section>
 
+      <section class="fc-card"><h3>📊 Tabla de Stock <span class="der">${tbEdita() ? '<button class="pill-no" onclick="fcTablaEditar(\'\')" title="Ponerlo en una tabla de Stock (toallas, ropa de cama, pantallas…)">➕ Agregar a una tabla</button>' : ''}</span></h3>
+        <div id="fc-tabla"><p class="mini">Cargando…</p></div><div id="fc-tabla-form"></div>
+      </section>
+
       <section class="fc-card"><h3>🧩 Juego / desglose
           <span class="der">${!veo('productos.juegos') ? '' : (f.receta || []).length
             ? `${f.receta.some(p => !p.confirmado) ? `<button class="pill-pri" onclick="confirmarJuego('${esc(f.sku)}')">✔ Confirmar receta</button> ` : ''}<button class="pill-no" onclick="editarRecetaFicha()">✏️ Editar receta</button>`
@@ -1954,6 +1978,188 @@ function pintarFicha() {
     </div>
   </div>`;
   extrasFicha(f.sku);
+  fcTabla(f.sku);
+}
+
+// ═══ (15-dic-2026, JP) Tablas de Stock asignadas desde Productos ═══
+// «todo lo que yo en el producto, en el alta, le digo esto va en tabla, en qué tabla va, y que se vaya anexando a la tabla».
+// Las tablas son las Listas de Stock (stock_tablas); cada fila (espalma_modelos) es un modelo con todos sus colores y la
+// asignación es por código (stock_tabla_articulos). Arma las tablas quien tiene stock.listas_editar (Oficina); el orden, el
+// número de exhibición y qué filas se ven los acomoda cada local en Stock.
+const TB = { tablas: null, filas: null };
+const tbEdita = () => permiso('stock.listas_editar') === 'h' && !verComo();
+async function tbCargar(forzar) {
+  if (TB.tablas && !forzar) return true;
+  const [t, f] = await Promise.all([
+    sb.from('stock_tablas').select('clave,nombre,icono,columnas,con_numero,orden').eq('activa', true).order('orden'),
+    sb.from('espalma_modelos').select('id,modelo,categoria,toalla,toallon,gramaje,numero_local,orden').order('orden').limit(3000)]);
+  if (t.error || f.error) { TB.tablas = null; return false; }
+  TB.tablas = t.data || []; TB.filas = f.data || [];
+  return true;
+}
+const tbTabla = k => (TB.tablas || []).find(t => t.clave === k);
+const tbFila = id => (TB.filas || []).find(f => f.id === Number(id));
+const tbNombre = k => { const t = tbTabla(k); return t ? `${t.icono || ''} ${t.nombre}`.trim() : k; };
+function tbResumenFila(f) { const t = tbTabla(f.categoria); return (t?.columnas || []).map(c => f[c.campo]).filter(Boolean).join(' · '); }
+function tbSelector(pref) {
+  return `<div class="tb-form">
+    <label>Tabla<select id="${pref}-tb-tabla" onchange="tbTablaCambio('${pref}')"><option value="">— no va en tabla —</option>${(TB.tablas || []).map(t => `<option value="${esc(t.clave)}">${esc(tbNombre(t.clave))}</option>`).join('')}</select></label>
+    <label>Fila (el modelo, con todos sus colores)<select id="${pref}-tb-fila" onchange="tbFilaCambio('${pref}')"></select></label>
+    <div class="tb-nueva" id="${pref}-tb-nueva"></div>
+  </div>`;
+}
+function tbTablaCambio(pref, filaSel) {
+  const k = document.getElementById(pref + '-tb-tabla').value, s = document.getElementById(pref + '-tb-fila');
+  const filas = (TB.filas || []).filter(f => f.categoria === k).sort((a, b) => String(a.modelo).localeCompare(String(b.modelo), 'es'));
+  s.disabled = !k;
+  s.innerHTML = !k ? '<option value="">—</option>' : '<option value="">— elegir —</option>'
+    + filas.map(f => { const r = tbResumenFila(f); return `<option value="${f.id}" ${Number(filaSel) === f.id ? 'selected' : ''}>${esc(f.modelo)}${r ? ' · ' + esc(r) : ''}</option>`; }).join('')
+    + '<option value="nueva">➕ fila nueva…</option>';
+  tbFilaCambio(pref);
+}
+function tbFilaCambio(pref) {
+  const k = document.getElementById(pref + '-tb-tabla').value, v = document.getElementById(pref + '-tb-fila').value, box = document.getElementById(pref + '-tb-nueva');
+  if (v !== 'nueva' || !k) { box.innerHTML = ''; return; }
+  const t = tbTabla(k);
+  box.innerHTML = `<label>Nombre de la fila<input id="${pref}-tb-modelo" maxlength="80" placeholder="Ej: Premium Roma · King"></label>`
+    + (t.columnas || []).map(c => `<label>${esc(c.titulo)}<input id="${pref}-tb-${c.campo}" maxlength="80"></label>`).join('')
+    + (t.con_numero ? `<label title="El número con que se exhibe; cada local lo puede cambiar desde Stock">Nº de exhibición<input id="${pref}-tb-numero_local" maxlength="10"></label>` : '');
+  setTimeout(() => document.getElementById(pref + '-tb-modelo')?.focus(), 30);
+}
+function tbLeer(pref) {   // null = no hay selector · {tabla:''} = no va · {error} · {tabla, modelo_id} · {tabla, nueva}
+  const sel = document.getElementById(pref + '-tb-tabla'); if (!sel) return null;
+  const tabla = sel.value, fila = document.getElementById(pref + '-tb-fila').value;
+  if (!tabla) return { tabla: '' };
+  if (!fila) return { error: `Elegí en qué fila de ${tbNombre(tabla)} va (o «➕ fila nueva»).` };
+  if (fila !== 'nueva') return { tabla, modelo_id: Number(fila) };
+  const g = c => (document.getElementById(`${pref}-tb-${c}`)?.value || '').trim();
+  const nueva = { tabla, modelo: g('modelo') };
+  if (!nueva.modelo) return { error: 'Poné el nombre de la fila nueva.' };
+  for (const c of tbTabla(tabla).columnas || []) nueva[c.campo] = g(c.campo);
+  if (tbTabla(tabla).con_numero) nueva.numero_local = g('numero_local');
+  return { tabla, nueva };
+}
+async function tbGuardar(sku, x, antes) {   // devuelve el id de la fila (o null)
+  if (!x || x.error) return null;
+  let id = x.modelo_id || null;
+  if (x.nueva) {
+    const r = await sb.rpc('stock_tabla_fila_guardar', { p: x.nueva }); if (r.error) throw r.error;
+    id = r.data.id; await tbCargar(true);
+  }
+  if (antes && antes !== x.tabla) { const r = await sb.rpc('stock_tabla_asignar', { p_sku: sku, p_tabla: antes, p_modelo_id: null }); if (r.error) throw r.error; }
+  if (x.tabla) { const r = await sb.rpc('stock_tabla_asignar', { p_sku: sku, p_tabla: x.tabla, p_modelo_id: id }); if (r.error) throw r.error; }
+  return id;
+}
+async function tbPrecargarAlta(sku) {
+  const { data } = await sb.from('stock_tabla_articulos').select('tabla,modelo_id').eq('sku', String(sku).trim().toUpperCase()).limit(1);
+  const a = (data || [])[0]; const sel = document.getElementById('al-tb-tabla');
+  if (!a || !sel) return;
+  ALTA.tbAntes = a.tabla; sel.value = a.tabla; tbTablaCambio('al', a.modelo_id);
+}
+async function tbGuardarAlta(sku, otro) {
+  const x = tbLeer('al'); if (!x || (!x.tabla && !ALTA.tbAntes)) return;
+  try {
+    const id = await tbGuardar(sku, x, ALTA.tbAntes);
+    if (otro && x.tabla) { ALTA.tbAntes = null; document.getElementById('al-tb-tabla').value = x.tabla; tbTablaCambio('al', id); }   // el siguiente color, a la misma fila
+  } catch (e) { alert(`${sku} se guardó, pero no pude ponerlo en la tabla: ${errTxt(e)}`); }
+}
+// ── en la ficha ──
+async function fcTabla(sku) {
+  const el = document.getElementById('fc-tabla'); if (!el) return;
+  const [ok, r] = await Promise.all([tbCargar(), sb.from('stock_tabla_articulos').select('tabla,modelo_id,origen,asignado_por,asignado_at').eq('sku', sku)]);
+  if (!PROD.ficha || PROD.ficha.sku !== sku || !document.getElementById('fc-tabla')) return;
+  if (!ok || r.error) { el.innerHTML = '<p class="mini">No pude leer las tablas de Stock.</p>'; return; }
+  PROD.fichaTablas = r.data || [];
+  const ed = tbEdita();
+  el.innerHTML = PROD.fichaTablas.length ? `<div class="fc-chips">${PROD.fichaTablas.map(a => {
+      const f = tbFila(a.modelo_id), res = f ? tbResumenFila(f) : '';
+      const quien = a.origen === 'patron' ? 'Entró solo por la descripción (antes del 15-dic)' : `Lo puso ${a.asignado_por || '—'} el ${fechaCorta(a.asignado_at)}`;
+      return `<div class="fc-chip" title="${esc(quien)}"><span>${esc(tbNombre(a.tabla))}</span><b>${esc(f ? f.modelo : '¿fila borrada?')}</b>${res ? ' · ' + esc(res) : ''}${ed
+        ? ` <button class="ib" onclick="fcTablaEditar('${esc(a.tabla)}')" title="Cambiar la fila" aria-label="Cambiar la fila">${FC_ICO_LAPIZ}</button><button class="ib rojo" onclick="fcTablaQuitar('${esc(a.tabla)}')" title="Sacarlo de esta tabla" aria-label="Sacarlo de esta tabla">✕</button>` : ''}</div>`; }).join('')}</div>`
+    : '<p class="mini">No va en ninguna tabla de Stock.</p>';
+}
+function fcTablaEditar(tabla) {
+  const box = document.getElementById('fc-tabla-form'); if (!box) return;
+  const a = (PROD.fichaTablas || []).find(x => x.tabla === tabla);
+  PROD.fichaTablaAntes = tabla || null;
+  box.innerHTML = `<div style="margin-top:10px">${tbSelector('ft')}<div class="tb-acc"><button class="guardar" onclick="fcTablaGuardar()">💾 Guardar</button><button class="btn" onclick="document.getElementById('fc-tabla-form').innerHTML=''">Cancelar</button></div></div>`;
+  if (tabla) { document.getElementById('ft-tb-tabla').value = tabla; tbTablaCambio('ft', a && a.modelo_id); } else tbTablaCambio('ft');
+}
+async function fcTablaGuardar() {
+  const sku = PROD.ficha.sku, x = tbLeer('ft');
+  if (x.error) return alert(x.error);
+  if (!x.tabla && !PROD.fichaTablaAntes) return alert('Elegí la tabla.');
+  try { await tbGuardar(sku, x, PROD.fichaTablaAntes); } catch (e) { return alert(errTxt(e)); }
+  toast(x.tabla ? `✓ ${sku} en ${tbNombre(x.tabla)}` : `✓ ${sku} salió de la tabla`, 'success');
+  document.getElementById('fc-tabla-form').innerHTML = ''; fcTabla(sku);
+}
+async function fcTablaQuitar(tabla) {
+  const sku = PROD.ficha.sku;
+  if (!confirm(`¿Saco ${sku} de la tabla ${tbNombre(tabla)}? La fila queda para los demás colores.`)) return;
+  const { error } = await sb.rpc('stock_tabla_asignar', { p_sku: sku, p_tabla: tabla, p_modelo_id: null });
+  if (error) return alert(errTxt(error));
+  toast(`✓ ${sku} salió de ${tbNombre(tabla)}`, 'success'); fcTabla(sku);
+}
+// ── 📊 Sin tabla: lo que tiene stock, es del mismo rubro que algo que ya está en una tabla, y no tiene fila ──
+const SINTB = { lista: [], tabla: '' };
+async function abrirSinTabla() {
+  if (!tbEdita()) return toast('Tu perfil no tiene habilitado: ' + FUNC_PROD['stock.listas_editar'] + '.', 'error');
+  let ov = document.getElementById('ov-tb');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'ov-tb'; document.body.appendChild(ov); ov.addEventListener('click', e => { if (e.target === ov) cerrarSinTabla(); }); }
+  ov.innerHTML = '<div class="box"><div class="empty">Buscando lo que falta en las tablas…</div></div>';
+  const [ok, r] = await Promise.all([tbCargar(true), sb.rpc('stock_tablas_sin_asignar', { p_tabla: null })]);
+  if (!ok || r.error) { ov.innerHTML = `<div class="box"><div class="alerta">${esc(r.error ? errTxt(r.error) : 'No pude leer las tablas.')}</div><button class="btn" onclick="cerrarSinTabla()">Cerrar</button></div>`; return; }
+  SINTB.lista = r.data || [];
+  if (SINTB.tabla && !SINTB.lista.some(x => x.tabla === SINTB.tabla)) SINTB.tabla = '';
+  pintarSinTabla();
+}
+function cerrarSinTabla() { document.getElementById('ov-tb')?.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('ov-tb')) { e.stopImmediatePropagation(); cerrarSinTabla(); } }, true);
+function pintarSinTabla() {
+  const ov = document.getElementById('ov-tb'); if (!ov) return;
+  const cuenta = {}; SINTB.lista.forEach(x => { cuenta[x.tabla] = (cuenta[x.tabla] || 0) + 1; });
+  const ver = SINTB.lista.filter(x => !SINTB.tabla || x.tabla === SINTB.tabla);
+  const ops = (k, sug) => '<option value="">— elegir —</option>' + (TB.filas || []).filter(f => f.categoria === k).sort((a, b) => String(a.modelo).localeCompare(String(b.modelo), 'es'))
+    .map(f => `<option value="${f.id}" ${Number(sug) === f.id ? 'selected' : ''}>${esc(f.modelo)}${tbResumenFila(f) ? ' · ' + esc(tbResumenFila(f)) : ''}</option>`).join('');
+  ov.innerHTML = `<div class="box">
+    <div class="tb-cab"><h3>📊 Artículos con stock que no están en su tabla</h3><button class="fc-cerrar" style="position:static" onclick="cerrarSinTabla()" title="Cerrar" aria-label="Cerrar">✕</button></div>
+    <div class="fchips" style="margin-bottom:10px">
+      <button class="fchip ${!SINTB.tabla ? 'on' : ''}" onclick="SINTB.tabla='';pintarSinTabla()">Todas · ${_n(SINTB.lista.length)}</button>
+      ${(TB.tablas || []).filter(t => cuenta[t.clave]).map(t => `<button class="fchip ${SINTB.tabla === t.clave ? 'on' : ''}" onclick="SINTB.tabla='${esc(t.clave)}';pintarSinTabla()">${esc(tbNombre(t.clave))} · ${_n(cuenta[t.clave])}</button>`).join('')}
+    </div>
+    ${ver.length ? `<div class="tb-wrap"><table><thead><tr><th><input type="checkbox" onchange="document.querySelectorAll('#ov-tb .tb-ck').forEach(c => c.checked = this.checked)" title="Tildar todos" aria-label="Tildar todos"></th><th>Tabla</th><th>Código</th><th>Descripción</th><th>Rubro</th><th class="num">Stock</th><th>Fila</th><th></th></tr></thead>
+      <tbody>${ver.map((x, i) => `<tr data-sku="${esc(x.sku)}" data-tabla="${esc(x.tabla)}">
+        <td><input type="checkbox" class="tb-ck" ${x.sugerida ? 'checked' : ''} aria-label="Tildar"></td>
+        <td class="mini">${esc(tbNombre(x.tabla))}</td><td><a href="#" onclick="abrirFicha('${esc(x.sku)}');return false"><b>${esc(x.sku)}</b></a></td>
+        <td>${esc(x.descripcion || '')}<div class="mini">${esc(x.proveedor || '')}</div></td><td class="mini">${esc(x.rubro || '')}</td><td class="num">${_n(x.stock)}</td>
+        <td><select class="tb-sel" title="${x.sugerida ? 'Sugerida: la fila donde está la mayoría de lo mismo del mismo proveedor' : ''}">${ops(x.tabla, x.sugerida)}</select></td>
+        <td><button class="ib" onclick="sinTablaUno(this)" title="Ponerlo en esa fila" aria-label="Ponerlo en esa fila">✔</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="tb-acc"><button class="guardar" onclick="sinTablaTildados()" title="Si no está su fila, abrí el artículo y usá «➕ Agregar a una tabla» → «➕ fila nueva». Lo que no va en ninguna tabla, dejalo sin tildar.">✔ Poner los tildados en su fila</button></div>`
+      : '<div class="empty">No queda nada con stock fuera de su tabla. 🎉</div>'}
+  </div>`;
+}
+async function sinTablaAsignar(tr) {
+  const id = tr.querySelector('.tb-sel').value;
+  if (!id) return 'sin fila';
+  const { error } = await sb.rpc('stock_tabla_asignar', { p_sku: tr.dataset.sku, p_tabla: tr.dataset.tabla, p_modelo_id: Number(id) });
+  return error ? errTxt(error) : null;
+}
+async function sinTablaUno(btn) {
+  const tr = btn.closest('tr'), e = await sinTablaAsignar(tr);
+  if (e) return alert(e === 'sin fila' ? 'Elegí la fila.' : e);
+  SINTB.lista = SINTB.lista.filter(x => !(x.sku === tr.dataset.sku && x.tabla === tr.dataset.tabla));
+  toast(`✓ ${tr.dataset.sku} en ${tbNombre(tr.dataset.tabla)}`, 'success'); pintarSinTabla();
+}
+async function sinTablaTildados() {
+  const trs = [...document.querySelectorAll('#ov-tb tbody tr')].filter(tr => tr.querySelector('.tb-ck').checked);
+  if (!trs.length) return alert('No hay ninguno tildado.');
+  const sinFila = trs.filter(tr => !tr.querySelector('.tb-sel').value);
+  if (sinFila.length) return alert(`A ${sinFila.length} tildado${sinFila.length === 1 ? '' : 's'} le falta elegir la fila (${sinFila.slice(0, 5).map(t => t.dataset.sku).join(', ')}${sinFila.length > 5 ? '…' : ''}).`);
+  if (!confirm(`¿Pongo ${trs.length} artículo${trs.length === 1 ? '' : 's'} en la fila elegida?`)) return;
+  let ok = 0; const mal = [];
+  for (const tr of trs) { const e = await sinTablaAsignar(tr); if (e) mal.push(`${tr.dataset.sku}: ${e}`); else { ok++; SINTB.lista = SINTB.lista.filter(x => !(x.sku === tr.dataset.sku && x.tabla === tr.dataset.tabla)); } }
+  toast(`✓ ${ok} en su tabla`, 'success'); pintarSinTabla();
+  if (mal.length) alert('No se pudieron poner:\n' + mal.join('\n'));
 }
 
 function editarRecetaFicha() {
@@ -2110,6 +2316,7 @@ async function borrarAlta(id, sku) {
 // el 1-ene; todos desde que la llave stock_config.maestro diga 'productos').
 async function abrirAlta(id, prefill, opc) {
   const v = await cargarVocab(); if (!v) return;
+  if (tbEdita()) await tbCargar();
   const a = id ? ALTA.lista.find(x => x.id === id) : null;
   ALTA.edit = a ? a.id : null;
   // (paso 4) desde el corte (llave en 'productos') el ➕ también graba directo: ya no hay CSV para el Dragonfish
@@ -2158,6 +2365,7 @@ async function abrirAlta(id, prefill, opc) {
     ${tabVisible('juegos') ? `<div class="fm-sec"><h4 class="fm-tit"><b>4</b> 🧩 Juego</h4>
       <label class="sw-fila" style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer"><input type="checkbox" class="sw" id="al-juego" onchange="altaJuegoLlave(this.checked)"> Se compra como juego y se vende desglosado</label>
       <div id="al-jg" style="margin-top:8px"></div></div>` : ''}
+    ${tbEdita() && TB.tablas ? `<div class="fm-sec"><h4 class="fm-tit"><b>${tabVisible('juegos') ? 5 : 4}</b> 📊 Tabla de Stock</h4>${tbSelector('al')}</div>` : ''}
     </div>
     <div class="fm-pie">
     ${mae ? `<div class="fm-nota">Se graba en el artículo al tocar Guardar: lo ven enseguida Stock, el POS y Compras en los tres locales.${PROD.maestro !== 'productos' ? ' 🧪 Hasta el 1-ene solo se pueden grabar códigos de prueba (ZZPRUEBA…).' : ''}</div>` : ''}
@@ -2169,6 +2377,8 @@ async function abrirAlta(id, prefill, opc) {
     </div></div>
   </div>`;
   grupoCambio(d.categoria, d.clasificacion);
+  ALTA.tbAntes = null;
+  if (document.getElementById('al-tb-tabla')) { tbTablaCambio('al'); if (d.sku) tbPrecargarAlta(d.sku); }
   if (!a && !prefill && !d.sku) setTimeout(() => document.getElementById('al-sku')?.focus(), 50);
   if (d.sku && !a) chequearSku(d.sku);
   mostrarPreciosAlta();
@@ -2267,6 +2477,7 @@ async function guardarAlta(otro) {
     notas: g('al-notas'), permitir_nuevo: document.getElementById('al-nuevo').checked };
   const falta = [['sku', 'el código'], ['descripcion', 'la descripción'], ['proveedor_codigo', 'el proveedor'], ['grupo', 'el Nivel 1'], ['categoria', 'el Nivel 2'], ['origen', 'el origen'], ['material', 'el material']].filter(([k]) => !p[k]);
   if (falta.length) return alert('Falta ' + falta.map(x => x[1]).join(', ') + '.');
+  { const x = tbLeer('al'); if (x && x.error) return alert(x.error); }
   if (ALTA.maestro || modoMaestro(p.sku)) return guardarArticulo(p, otro);
   const reg = await registrarQuien('productos.altas_cargar', { accion: p.id ? 'editar alta' : 'cargar alta', alta: p.id || null, sku: p.sku, descripcion: p.descripcion });
   if (!reg) return;
@@ -2274,6 +2485,7 @@ async function guardarAlta(otro) {
   const { data, error } = await reg.db.rpc('productos_alta_guardar', { p });
   if (error) { m.textContent = ''; return alert(error.message); }
   await altaJuegoGuardar(data.sku);
+  await tbGuardarAlta(data.sku, otro);
   toast(`✓ ${data.sku} guardado como ${data.modo}${(data.avisos || []).length ? ' · ' + data.avisos.join(' ') : ''}`, 'success');
   if (PROD.ficha && PROD.ficha.sku === data.sku) { /* la ficha no cambia hasta que se importe */ }
   if (otro) {
@@ -2391,6 +2603,7 @@ async function guardarArticulo(p, otro) {
   const { data, error } = await reg.db.rpc('productos_articulo_guardar', { p: datos });
   if (error) { if (m) m.textContent = ''; return avisoError(error); }
   await altaJuegoGuardar(data.sku);
+  await tbGuardarAlta(data.sku, otro);
   { const eq = document.getElementById('al-etq');   // la etiqueta va aparte (un artículo nuevo nace «tradicional»)
     if (eq && eq.value && !(data.modo === 'alta' && eq.value === 'comun')) { const r2 = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: [data.sku], p_tipo: eq.value, p_registro: reg.id || null }); if (r2.error) avisoError(r2.error); } }
   const conPrecio = pr.venta != null ? ` · venta ${plata(pr.venta)}` : data.modo === 'alta' ? ' · sin precio de venta' : '';
@@ -4492,7 +4705,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=81"></script>
+<script src="manual.js?v=82"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>

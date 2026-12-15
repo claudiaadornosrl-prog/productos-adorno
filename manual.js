@@ -72,6 +72,17 @@ function _manualSecciones() {
       ],
     },
     {
+      icon: '📊', titulo: 'Tablas de Stock (toallas, ropa de cama, pantallas…)',
+      desc: 'Las tablas que las vendedoras miran en Stock → Listas (Toallas, Ropa de cama, Alf. baño, Alfombras, Pantallas) se arman desde Productos: a cada artículo se le dice en qué tabla y en qué fila va. Una fila es un modelo con todos sus colores (ej. «Premium Roma · King»). Lo hace quien tiene el permiso «Armar las tablas de Stock» (Oficina).',
+      pasos: [
+        'En la ficha, la tarjeta 📊 Tabla de Stock dice en qué tabla y fila está. «➕ Agregar a una tabla» lo pone en una; el lápiz cambia la fila y la ✕ lo saca (la fila queda para los demás colores).',
+        'En el alta (➕ Artículo nuevo) está la parte 📊 Tabla de Stock: elegís la tabla y la fila. Si el modelo es nuevo, «➕ fila nueva» y cargás su nombre y sus columnas (medidas, material, hilos, gramaje…; en Pantallas también el número de exhibición). Con «Guardar y cargar otro» el siguiente color queda en la misma fila.',
+        'En Artículos, el filtro 📊 Sin tabla muestra lo que tiene stock, es del mismo rubro que algo que ya está en una tabla y todavía no tiene fila. Trae tildados los que tienen una fila sugerida (donde está la mayoría de lo mismo del mismo proveedor): revisá la fila y tocá «Poner los tildados en su fila», o ✔ de a uno.',
+        'Lo que ya estaba en las tablas al 15-dic quedó asignado según la descripción; desde ahora la tabla no depende de cómo esté escrita la descripción.',
+        'Cada local acomoda su propia tabla en Stock (orden, número de exhibición y qué filas muestra); eso lo hace la encargada y no cambia la tabla de los otros locales.',
+      ],
+    },
+    {
       icon: '🔗', titulo: 'Cómo lo factura cada proveedor',
       desc: 'Las mismas equivalencias de Compras, vistas desde el artículo.',
       pasos: [
