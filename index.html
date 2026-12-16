@@ -3240,7 +3240,7 @@ async function guardarReparto() {
   g.miembros.forEach((m, i) => { m.pct = i ? otras[i - 1] : Math.round((100 - suma) * 100) / 100; });
   g.total = RP.total != null && RP.total > 0 ? RP.total : null;
   // la compra de las piezas vuelve a salir del reparto (aunque se hubiera tocado a mano)
-  PR.filas.forEach(f => { if (f.jg === g.juego && !f.aplicado) { f.mano.compra = false; f.mano.costo = false; } });
+  PR.filas.forEach(f => { if (f.jg === g.juego && !f.aplicado) { f.mano.compra = false; f.mano.costo = false; if (g.total) f.off = false; } });
   cerrarReparto(); prRecalcular(); pintarTablaPrecios();
   toast(`🧩 Reparto de ${g.juego} ${cambio ? 'guardado y ' : ''}aplicado`, 'success');
 }
@@ -3675,12 +3675,18 @@ function prDespuesDeEditar(f, i, c) {
   if ((c === 'compra' || c === 'costo') && PR.modo === 'pct') prVentaFila(f);
   prActualizarFila(i); resumenPrecios();
 }
+// (16-dic-2026, JP: «Sí, que se tilde») cargarle a mano un precio o un % a un artículo destildado lo tilda; borrarlo no lo destilda
+function prTildarSolo(f, i, c) {
+  if (!f.off || f.aplicado || !prValido(f.nuevo[c])) return;
+  f.off = false; const ch = document.querySelector(`#pr-f-${i} td.pr-tilde input`); if (ch) ch.checked = true;
+  prTildeTodos();
+}
 function precioEditado(inp) {
   const i = +inp.dataset.i, c = inp.dataset.c, f = PR.filas[i]; if (!f) return;
   const v = numAR(inp.value);
   f.nuevo[c] = v == null ? null : !prValido(v) ? NaN : prRed(v, c);
   if (Number.isNaN(f.nuevo[c])) (f.texto = f.texto || {})[c] = inp.value;
-  f.mano[c] = true; delete f.pct[c];
+  f.mano[c] = true; delete f.pct[c]; prTildarSolo(f, i, c);
   prDespuesDeEditar(f, i, c);
 }
 function pctEditado(inp) {
@@ -3692,7 +3698,7 @@ function pctEditado(inp) {
     if (p == null || isNaN(p) || p <= -90 || p > 300) { toast('Ese % no se entiende (por ejemplo 8, o -5 para bajar).', 'error'); prActualizarFila(i); return; }
     f.nuevo[c] = prAjustar(f.act[c] * (1 + p / 100), c); f.pct[c] = p;
   }
-  f.mano[c] = true;
+  f.mano[c] = true; prTildarSolo(f, i, c);
   prDespuesDeEditar(f, i, c);
 }
 // casilla de cada artículo: destildado = no se le aplica (ni se graba ni va al Excel)
@@ -3757,7 +3763,7 @@ function resumenPrecios() {
   const venta = PR.camposTabla.includes('venta');
   const costoRaro = prCostoConDto() ? PR.filas.filter(prCostoRaro).length : 0;
   const cargar = PR.filas.filter(f => !f.off && prParaCargar(f)).length;
-  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${esc2 ? ` · <span class="pr-raro" title="El buscador y los filtros solo esconden: lo tildado se graba y va al Excel aunque no se vea. Para dejarlos afuera, tocá «Destildar los que no se ven».">⚠ ${prEscondidosTxt(esc2)}</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
+  el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b data-ayuda="Corregí a mano el precio nuevo o el % de cualquier artículo (vacío = no se toca). Destildá la casilla de un artículo para dejarlo afuera; si le escribís un precio o un %, se tilda solo. El costo nuevo es la compra nueva menos el descuento del proveedor (columna Dto.). Pasando por arriba del precio nuevo de venta se ve la cuenta de la regla. La columna «Regla» (se muestra desde el embudito de cualquier título → Columnas) tiene la regla de cada artículo: cambiala ahí y se recalcula su venta. La «Descripción» arranca oculta en cada tabla nueva: se muestra igual, o pasá el mouse por el código.">${PR.filas.length} artículo${PR.filas.length === 1 ? '' : 's'}</b> · <b>${items.length}</b> para grabar${dragon ? ` · <span title="Hasta el 1-ene se cambian en el Dragonfish: bajalos a Excel con 📥">🔒 ${dragon} Dragonfish</span>` : ''}${off ? ` · ${off} destildado${off === 1 ? '' : 's'}` : ''}${cargar ? ` · <span title="Sin % arriba: los precios nuevos salen en blanco. Cargá a mano lo que pasó el proveedor${PR.camposTabla.includes('costo') ? ' en la compra nueva: el costo y la venta se calculan solos' : ''}.">${cargar} para cargar a mano</span>` : ''}${esc2 ? ` · <span class="pr-raro" title="El buscador y los filtros solo esconden: lo tildado se graba y va al Excel aunque no se vea. Para dejarlos afuera, tocá «Destildar los que no se ven».">⚠ ${prEscondidosTxt(esc2)}</span>` : ''}${err ? ` · <span style="color:var(--red)">${err} con error</span>` : ''}${raros ? ` · <span class="pr-raro">⚠ ${raros} cambian más de 50 %</span>` : ''}${costoRaro ? ` · <span style="color:var(--amber)" title="El costo de hoy no da compra − descuento del proveedor (datos viejos del Dragonfish). El costo nuevo sale de la cuenta; en la tabla están marcados con ⚠.">⚠ ${costoRaro} con el costo de hoy distinto de compra − descuento</span>` : ''}${graba ? ` · ✅ ${graba} grabado${graba === 1 ? '' : 's'}` : ''}</div>
     ${venta ? `<label class="pr-rige"><span data-ayuda="Costo y compra se graban en el momento. La venta puede empezar a regir más adelante, para que los locales tengan tiempo de cambiar las etiquetas: elegí el día y la hora (vacío = rige ya). A las empleadas de Alcorta y Unicenter les llega un aviso al grabarlo y otro cuando empieza a regir.">Rige desde</span><input type="datetime-local" id="pr-rige" min="${prAhoraLocal()}" value="${esc(PR.rige || '')}" onchange="PR.rige=this.value"></label>` : ''}
     <button class="pill-no" onclick="bajarPreciosExcel()" title="Bajar los artículos tildados que cambian de precio, en el formato del importador del Dragonfish (código, precio, costo, compra y vigencia). Queda anotado en la bitácora">📥 Excel</button>
     <button class="pill-pri" onclick="aplicarPrecios()" ${items.length ? '' : 'disabled'}>✅ Grabar ${items.length}</button></div>`;
@@ -4850,7 +4856,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=84"></script>
+<script src="manual.js?v=85"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
