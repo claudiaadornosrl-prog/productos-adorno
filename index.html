@@ -586,6 +586,9 @@ tr.ped > td { background: #fef9c3 !important; } tr.ped > td:first-child { box-sh
 .vr-tabla td.mal { background: #fee2e2; } .vr-tabla td.vr-est { padding: 0 8px; white-space: nowrap; min-width: 170px; }
 .vr-tabla input.vr-in[data-k="desc"] { min-width: 230px; } .vr-tabla input.vr-in[data-k="compra"], .vr-tabla input.vr-in[data-k="costo"], .vr-tabla input.vr-in[data-k="venta"] { text-align: right; min-width: 80px; }
 .vr-tabla input.vr-in[data-k="bolsa"] { min-width: 54px; text-align: center; }
+/* (16-dic) descuento, unidad y fila de la tabla de Stock */
+.vr-tabla input.vr-in[data-k="dto"] { min-width: 64px; text-align: right; } .vr-tabla input.vr-in[data-k="um"] { min-width: 56px; }
+.vr-tabla input.vr-in[data-k="tbf"] { min-width: 190px; text-transform: none; } .vr-tabla select.vr-sel[data-k="tb"] { min-width: 165px; }
 /* (30-nov, JP) Precios: marca de juego (🧩) y de pieza (🔹) con su % del reparto */
 .pr-jg { border: 1px solid #c4b5fd; background: #f5f3ff; color: #5b21b6; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; margin-left: 4px; }
 .pr-jg:hover { background: #ede9fe; }
@@ -4207,14 +4210,25 @@ function pintarSugeridoAlta() {
 // Nivel 1, Nivel 2 (los de ese Nivel 1), origen y material son listas; el Nivel 3 es una lista que deja escribir uno nuevo.
 // Hasta el corte todo queda como pendiente para el Dragonfish (productos_alta_guardar: alta o modificación); desde el
 // corte graba directo (productos_articulo_guardar).
-const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['etq', 'Etiqueta'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']];
+// (16-dic-2026, JP: «agregame en el alta de varios artículos los parámetros que hoy no están (tabla, descuento proveedor,
+// etiqueta, unidad)») Desc. % (vacío = el del proveedor), Unidad (vacío = UN), Etiqueta también hasta el corte (el pendiente la
+// guarda en productos_altas.etiqueta y el disparador productos_catalogo_etiqueta_alta la aplica cuando el sync trae el artículo),
+// Tabla y Fila de Stock (solo quien arma las tablas: stock.listas_editar). Una fila que no existe se crea con ese nombre.
+const VR_COLS = [['sku', 'Código'], ['desc', 'Descripción'], ['adic', 'Desc. adicional'], ['prov', 'Proveedor'], ['dto', 'Desc. %'], ['um', 'Unidad'], ['grupo', 'Nivel 1'], ['cat', 'Nivel 2'], ['cla', 'Nivel 3'], ['origen', 'Origen'], ['mat', 'Material'], ['bolsa', 'Bolsa'], ['etq', 'Etiqueta'], ['tb', 'Tabla de Stock'], ['tbf', 'Fila de la tabla'], ['compra', 'Compra'], ['costo', 'Costo'], ['venta', 'Venta']];
 const VR = { filas: [], existen: new Set(), ocupado: false, edita: false, clas: null };
-const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', etq: '', compra: '', costo: '', venta: '' });
+const vrVacia = () => ({ sku: '', desc: '', adic: '', prov: '', dto: '', um: '', grupo: '', cat: '', cla: '', origen: '', mat: '', bolsa: '', etq: '', tb: '', tbf: '', compra: '', costo: '', venta: '' });
 const vrConDatos = f => VR_COLS.some(([k]) => String(f[k] || '').trim());
 const vrU = v => String(v || '').trim().toUpperCase();
-// la etiqueta se guarda sobre un artículo que ya existe: en el alta va solo cuando Productos crea el artículo (desde el corte)
-const vrCols = () => VR.edita ? VR_COLS.filter(c => !['compra', 'costo', 'venta'].includes(c[0])) : PROD.maestro === 'productos' ? VR_COLS : VR_COLS.filter(c => c[0] !== 'etq');
-const vrFirma = f => ['desc', 'adic', 'prov', 'grupo', 'cat', 'cla', 'origen', 'mat', 'bolsa'].map(k => String(f[k] || '').trim().toUpperCase()).join('|');
+const vrCols = () => VR_COLS.filter(c => !(VR.edita && ['compra', 'costo', 'venta'].includes(c[0])) && !(['tb', 'tbf'].includes(c[0]) && !tbEdita()));
+const vrFirma = f => ['desc', 'adic', 'prov', 'dto', 'um', 'grupo', 'cat', 'cla', 'origen', 'mat', 'bolsa'].map(k => String(f[k] ?? '').trim().toUpperCase()).join('|');
+const vrDtoTxt = v => v == null || v === '' ? '' : String(v).replace('.', ',');
+const vrProvDe = f => { const pv = vrU(f.prov); return pv ? ((ALTA.vocab || {}).proveedores || []).find(x => vrU(x.codigo) === pv || vrU(x.nombre) === pv) : null; };
+const vrDtoProv = f => { const p = vrProvDe(f); return p && p.descuento != null ? vrDtoTxt(p.descuento) : ''; };
+// tabla y fila de Stock: la tabla se puede escribir por su clave o su nombre; la fila, por su nombre (como figura en la lista)
+const vrTbClave = v => { const U = vrU(v); if (!U) return ''; const t = (TB.tablas || []).find(t => vrU(t.clave) === U || vrU(t.nombre) === U || vrU(tbNombre(t.clave)) === U); return t ? t.clave : null; };
+const vrFilaTxt = f => { const r = tbResumenFila(f); return f.modelo + (r ? ' · ' + r : ''); };
+const vrFilasDe = k => (TB.filas || []).filter(f => f.categoria === k).sort((a, b) => String(a.modelo).localeCompare(String(b.modelo), 'es'));
+const vrFilaDe = (k, txt) => { const U = vrU(txt); return U ? vrFilasDe(k).find(f => vrU(vrFilaTxt(f)) === U) || vrFilasDe(k).find(f => vrU(f.modelo) === U) || null : null; };
 const vrConFirma = f => (f.orig = vrFirma(f), f);
 // los Nivel 3 que ya se usan, por Nivel 1 › Nivel 2 (para la lista del Nivel 3)
 async function vrCargarClas() {
@@ -4235,6 +4249,7 @@ async function abrirVarios(skus) {
   if (!veo('productos.altas_cargar')) return toast('Tu perfil no tiene habilitado cargar altas.', 'error');
   if (!(await cargarVocab())) return;
   await vrCargarClas();
+  if (tbEdita() && !(await tbCargar())) toast('No pude traer las tablas de Stock: esas columnas quedan vacías.', 'error');
   VR.edita = Array.isArray(skus) && skus.length > 0; VR.existen = new Set(); VR.ocupado = false;
   if (VR.edita) {   // completar: se traen los datos de hoy de cada artículo tildado
     const v = ALTA.vocab, filas = [];
@@ -4243,7 +4258,13 @@ async function abrirVarios(skus) {
         const { data, error } = await sb.from('productos_catalogo').select('sku, descripcion, descripcion_adicional, proveedor_codigo, grupo, categoria, clasificacion, origen, material, temporada, descuento_pct, unidad_medida, linea, etiqueta').in('sku', skus.slice(n, n + 150));
         if (error) throw error;
         for (const c of data || []) filas.push(vrConFirma({ etq: c.etiqueta || 'comun', etq0: c.etiqueta || 'comun', sku: c.sku, desc: c.descripcion || '', adic: c.descripcion_adicional || '', prov: c.proveedor_codigo || '', grupo: vrU(c.grupo), cat: vrU(c.categoria), cla: vrU(c.clasificacion),
-          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', costo: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: c.descuento_pct, um: c.unidad_medida, linea: c.linea, prov0: c.proveedor_codigo || '' }));
+          origen: vrU(c.origen), mat: vrU(c.material), bolsa: esBolsa(c.temporada) ? 'SI' : 'NO', compra: '', costo: '', venta: '', fijo: true, temp: esBolsa(c.temporada) ? '' : (c.temporada || ''), dto: vrDtoTxt(c.descuento_pct), dto0: vrDtoTxt(c.descuento_pct), um: c.unidad_medida || '', linea: c.linea, prov0: c.proveedor_codigo || '', tb: '', tbf: '', tb0: '', tbf0: '' }));
+      }
+      if (tbEdita() && TB.tablas) for (let n = 0; n < filas.length; n += 150) {   // en qué tabla y fila está cada uno
+        const { data, error } = await sb.from('stock_tabla_articulos').select('sku,tabla,modelo_id').in('sku', filas.slice(n, n + 150).map(f => f.sku));
+        if (error) throw error;
+        for (const a of data || []) { const f = filas.find(x => vrU(x.sku) === vrU(a.sku)); const m = tbFila(a.modelo_id); if (!f || f.tb0) continue;
+          f.tb = f.tb0 = a.tabla; f.tbf = f.tbf0 = m ? vrFilaTxt(m) : ''; }
       }
     } catch (e) { return avisoError(e); }
     const sin = skus.filter(k => !filas.some(f => vrU(f.sku) === vrU(k)));
@@ -4255,12 +4276,13 @@ async function abrirVarios(skus) {
   if (!ov) { ov = document.createElement('div'); ov.id = 'ov-varios'; document.body.appendChild(ov); }
   // (30-nov, JP: «esta explicación escondela como nota en el título») la explicación va en el globito del título
   const vrNota = `${VR.edita
-        ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, niveles, origen, material, bolsa y etiqueta. El código no se cambia. Solo se guardan los renglones que toques.'
+        ? 'Completá lo que falte de cada artículo: descripción adicional, proveedor, descuento, unidad, niveles, origen, material, bolsa, etiqueta' + (tbEdita() ? ' y tabla de Stock' : '') + '. El código no se cambia. Solo se guardan los renglones que toques.'
         : 'Escribí un artículo por renglón, o copiá las filas de Excel y pegalas con Ctrl+V en la casilla donde empiezan (las columnas, en este orden). Solo son obligatorios el código, la descripción y el proveedor: lo demás se puede completar después, tildando los artículos en la lista.'}
-        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Etiqueta, compra, costo y venta son opcionales (sin elegir etiqueta, queda tradicional).') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV)' + (VR.edita ? '.' : ', y compra, costo y venta no se guardan todavía: los precios se cargan en Precios.')}`;
+        Lo que está en rojo hay que corregirlo; pasando el mouse dice por qué. Desc. % vacío = el del proveedor; Unidad vacía = UN; sin elegir etiqueta, queda tradicional.${tbEdita() ? ' Tabla y fila de Stock: la fila se elige de la lista; si escribís un nombre que no está, se crea una fila nueva con ese nombre.' : ''} ${PROD.maestro === 'productos' ? (VR.edita ? '' : 'Compra, costo y venta son opcionales.') : 'Hasta el 1-ene queda como pendiente para el Dragonfish (➕ Nuevo → Pendientes, con su CSV); la etiqueta se aplica sola cuando el artículo llega al catálogo' + (VR.edita ? '.' : ', y compra, costo y venta no se guardan todavía: los precios se cargan en Precios.')}`;
   ov.innerHTML = `<div class="box"><div class="fm-cab"><h3><span data-ayuda="${esc(vrNota)}" style="text-decoration-color:rgba(255,255,255,.7)">${VR.edita ? '✏️ Completar ' + VR.filas.length + ' artículo' + (VR.filas.length === 1 ? '' : 's') : '📋 Varios artículos'}</span></h3><button class="fm-x" onclick="cerrarVarios()" title="Cerrar sin guardar" aria-label="Cerrar">✕</button></div>
     <div class="fm-cuerpo"><div class="fm-sec">
       <div class="vr-caja"><table class="vr-tabla"><thead><tr><th></th>${vrCols().map(c => `<th>${c[1]}${['sku', 'desc', 'prov'].includes(c[0]) ? ' <span style="color:#dc2626">*</span>' : ''}</th>`).join('')}<th>Estado</th></tr></thead><tbody id="vr-cuerpo"></tbody></table></div>
+      <datalist id="vr-dl-um">${(ALTA.vocab.unidades || []).map(u => `<option value="${esc(u)}">`).join('')}</datalist>
       <datalist id="vr-dl-prov">${(ALTA.vocab.proveedores || []).map(x => `<option value="${esc(x.codigo)}">${esc(x.nombre || '')}</option>`).join('')}</datalist>
     </div></div>
     <div class="fm-pie"><span class="fm-nota" id="vr-resumen" style="flex:1"></span><div class="al-acc"><button class="btn" onclick="cerrarVarios()">Cerrar</button><button class="act" id="vr-crear" onclick="crearVarios()"></button></div></div></div>`;
@@ -4290,6 +4312,13 @@ function vrRevisar(f) {
   const m = vrU(f.mat); if (m && !(v.materiales || []).some(x => vrU(x.v) === m)) e.mat = 'ese material no existe';
   if (!['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(f.bolsa))) e.bolsa = 'poné sí o no';
   if (etqDe(f.etq) === null) e.etq = 'poné: sin, tradicional o RFID';
+  { const n = numAR(f.dto); if (n != null && (isNaN(n) || n < 0 || n > 100)) e.dto = 'un porcentaje entre 0 y 100'; }
+  { const u = vrU(f.um); if (u.length > 3) e.um = 'hasta 3 letras (UN, SET, PAR)'; else if (u && !/^[A-Z]+$/.test(u)) e.um = 'solo letras (UN, SET, PAR)'; }
+  if (vrCols().some(c => c[0] === 'tb')) {
+    const k = vrTbClave(f.tb), fi = String(f.tbf || '').trim();
+    if (k === null) e.tb = 'esa tabla no existe'; else if (k && !fi) e.tbf = 'falta la fila de ' + tbNombre(k); else if (!k && fi) e.tb = 'falta la tabla (hay fila)';
+    else if (fi.length > 80) e.tbf = 'más de 80 caracteres';
+  }
   for (const k of ['compra', 'costo', 'venta']) { const n = numAR(f[k]); if (n != null && (isNaN(n) || n < 0)) e[k] = 'no es un importe'; }
   return e;
 }
@@ -4302,7 +4331,8 @@ function vrEstado(f, e) {
   if (k.length) return `<span class="chip red" title="${esc(Object.values(e).join(' · '))}">${esc(e[k[0]])}${k.length > 1 ? ' +' + (k.length - 1) : ''}</span>`;
   const fa = vrFaltan(f);
   if (VR.edita && !f.tocado) return fa.length ? `<span class="chip amber" title="Le falta: ${esc(fa.join(', '))}">le falta ${fa.length}</span>` : '<span class="chip gray">completo</span>';
-  return `<span class="chip" style="background:var(--primary-bg);color:var(--primary)">${VR.edita ? 'para guardar' : 'listo'}</span>${fa.length ? ` <span class="chip amber" title="Queda para completar después: ${esc(fa.join(', '))}">para completar</span>` : ''}`;
+  const tk = vrTbClave(f.tb), nueva = tk && String(f.tbf || '').trim() && !vrFilaDe(tk, f.tbf) ? ` <span class="chip amber" title="No hay una fila «${esc(String(f.tbf).trim())}» en ${esc(tbNombre(tk))}: se crea al guardar">fila nueva</span>` : '';
+  return `<span class="chip" style="background:var(--primary-bg);color:var(--primary)">${VR.edita ? 'para guardar' : 'listo'}</span>${nueva}${fa.length ? ` <span class="chip amber" title="Queda para completar después: ${esc(fa.join(', '))}">para completar</span>` : ''}`;
 }
 // una casilla: lista (Nivel 1, Nivel 2, origen, material), lista que deja escribir (Nivel 3, proveedor) o texto
 function vrCasilla(f, i, k) {
@@ -4314,9 +4344,11 @@ function vrCasilla(f, i, k) {
   if (k === 'origen') return sel((v.origenes || []).map(x => x.v).sort());
   if (k === 'mat') return sel((v.materiales || []).map(x => x.v).sort());
   if (k === 'etq') { const t = etqDe(val); return `<select class="vr-in vr-sel" data-i="${i}" data-k="etq" onchange="vrEscribir(this)"${dis}><option value=""></option>${etqOps(t || '')}${t === null ? `<option selected>⚠ ${esc(val)}</option>` : ''}</select>`; }
+  if (k === 'tb') { const c = vrTbClave(val); return `<select class="vr-in vr-sel" data-i="${i}" data-k="tb" onchange="vrEscribir(this)"${dis}><option value=""></option>${(TB.tablas || []).map(t => `<option value="${esc(t.clave)}"${t.clave === c ? ' selected' : ''}>${esc(tbNombre(t.clave))}</option>`).join('')}${c === null ? `<option selected>⚠ ${esc(val)}</option>` : ''}</select>`; }
   if (k === 'bolsa') return `<select class="vr-in vr-sel" data-i="${i}" data-k="bolsa" onchange="vrEscribir(this)"${dis}>${[['', ''], ['SI', 'sí'], ['NO', 'no']].map(([a, b]) => `<option value="${a}"${(['SI', 'SÍ', 'S'].includes(vrU(val)) ? 'SI' : ['NO', 'N'].includes(vrU(val)) ? 'NO' : vrU(val)) === a ? ' selected' : ''}>${b}</option>`).join('')}${['', 'SI', 'SÍ', 'S', 'NO', 'N'].includes(vrU(val)) ? '' : `<option selected>⚠ ${esc(val)}</option>`}</select>`;
-  const lista = k === 'prov' ? ' list="vr-dl-prov"' : k === 'cla' ? ` list="vr-dl-cla-${i}"` : '';
-  return `<input class="vr-in" data-i="${i}" data-k="${k}" value="${esc(val)}"${lista}${dis} oninput="vrEscribir(this)" onpaste="vrPegar(event, this)">${k === 'cla' ? `<datalist id="vr-dl-cla-${i}">${vrClasDe(f).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}`;
+  const lista = k === 'prov' ? ' list="vr-dl-prov"' : k === 'cla' ? ` list="vr-dl-cla-${i}"` : k === 'um' ? ' list="vr-dl-um" placeholder="UN"' : k === 'dto' ? ` placeholder="${esc(vrDtoProv(f))}" title="Vacío = el descuento del proveedor"` : k === 'tbf' ? ` list="vr-dl-tbf-${i}"` : '';
+  const tk = k === 'tbf' ? vrTbClave(f.tb) : '';
+  return `<input class="vr-in" data-i="${i}" data-k="${k}" value="${esc(val)}"${lista}${dis || (k === 'tbf' && !tk && !val ? ' disabled' : '')} oninput="vrEscribir(this)" onpaste="vrPegar(event, this)">${k === 'cla' ? `<datalist id="vr-dl-cla-${i}">${vrClasDe(f).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}${k === 'tbf' && tk ? `<datalist id="vr-dl-tbf-${i}">${vrFilasDe(tk).map(m => `<option value="${esc(vrFilaTxt(m))}">`).join('')}</datalist>` : ''}`;
 }
 function vrFila(f, i) {
   const e = vrRevisar(f);
@@ -4345,7 +4377,9 @@ function vrResumen() {
 function vrEscribir(inp) {
   const i = +inp.dataset.i, k = inp.dataset.k, f = VR.filas[i]; if (!f) return;
   f[k] = inp.value; f.error = null; f.tocado = true;
-  if (k === 'grupo' || k === 'cat') {   // cambia el Nivel 1 o el 2: se rearman las listas que dependen de él
+  if (k === 'prov') { const d = document.querySelector(`#vr-f-${i} input[data-k="dto"]`); if (d) d.placeholder = vrDtoProv(f); }
+  if (k === 'grupo' || k === 'cat' || k === 'tb') {   // cambia el Nivel 1, el 2 o la tabla: se rearman las listas que dependen de él
+    if (k === 'tb') f.tbf = '';
     if (k === 'grupo' && f.cat && !((ALTA.vocab || {}).arbol || []).some(x => vrU(x.grupo) === vrU(f.grupo) && vrU(x.categoria) === vrU(f.cat))) f.cat = '';
     const tr = document.getElementById('vr-f-' + i); if (tr) tr.outerHTML = vrFila(f, i);
     document.querySelector(`#vr-f-${i} [data-k="${k}"] .vr-in`)?.focus();
@@ -4371,7 +4405,7 @@ function vrPegar(ev, inp) {
     const i = i0 + n; if (VR.edita && i >= VR.filas.length) return;
     while (VR.filas.length <= i) VR.filas.push(vrVacia());
     const f = VR.filas[i]; if (f.hecho) return;
-    l.split('\t').forEach((val, c) => { const col = cols[k0 + c]; if (col && !(col[0] === 'sku' && f.fijo)) f[col[0]] = ['grupo', 'cat', 'cla', 'origen', 'mat'].includes(col[0]) ? vrU(val) : val.trim(); });
+    l.split('\t').forEach((val, c) => { const col = cols[k0 + c]; if (col && !(col[0] === 'sku' && f.fijo)) f[col[0]] = ['grupo', 'cat', 'cla', 'origen', 'mat', 'um'].includes(col[0]) ? vrU(val) : col[0] === 'tb' ? (vrTbClave(val) ?? val.trim()) : val.trim(); });
     f.error = null; f.tocado = true;
   });
   vrPintar();
@@ -4402,13 +4436,17 @@ async function crearVarios() {
   for (const f of listos) {
     const pv = vrU(f.prov), pr = (v.proveedores || []).find(x => vrU(x.codigo) === pv || vrU(x.nombre) === pv), bolsa = !['NO', 'N'].includes(vrU(f.bolsa));
     const cl = vrU(f.cla), claNueva = !!cl && !vrClasDe(f).includes(cl);   // un Nivel 3 que todavía no existe: se permite
-    const p = { sku: vrU(f.sku), descripcion: String(f.desc).trim(), descripcion_adicional: String(f.adic || '').trim(), proveedor_codigo: pr.codigo, unidad_medida: f.um || 'UN', linea: f.linea || '',
+    // (16-dic) el descuento se escribe en la planilla; vacío = el del proveedor. Al completar, si cambia el proveedor y el
+    // descuento quedó como estaba, pasa a ser el del proveedor nuevo.
+    const dtoN = numAR(f.dto), dtoProv = pr.descuento != null ? pr.descuento : '';
+    const dto = f.fijo && vrU(f.prov0) !== vrU(pr.codigo) && String(f.dto ?? '').trim() === String(f.dto0 ?? '').trim() ? dtoProv : dtoN != null ? dtoN : dtoProv;
+    const p = { sku: vrU(f.sku), descripcion: String(f.desc).trim(), descripcion_adicional: String(f.adic || '').trim(), proveedor_codigo: pr.codigo, unidad_medida: vrU(f.um) || 'UN', linea: f.linea || '',
       temporada: bolsa ? 'BOLSA' : (f.temp || ''), sin_bolsa: !bolsa,
-      // (30-nov) el descuento: al completar se conserva el del artículo, salvo que cambie el proveedor; en un alta, el del proveedor
-      descuento_pct: f.fijo && f.dto != null && vrU(f.prov0) === vrU(pr.codigo) ? f.dto : (pr.descuento != null ? pr.descuento : ''), grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
+      descuento_pct: dto, grupo: vrU(f.grupo), categoria: vrU(f.cat), clasificacion: cl, origen: vrU(f.origen), material: vrU(f.mat),
       permitir_nuevo: claNueva, rapida: true };
-    // si en «Completar» solo se tocó la etiqueta, no se arma una modificación del artículo: va la etiqueta sola
+    // si en «Completar» solo se tocó la etiqueta o la tabla, no se arma una modificación del artículo: va eso solo
     const et = etqDe(f.etq), soloEtq = VR.edita && f.orig === vrFirma(f);
+    if (!VR.edita && !maestro && et) p.etiqueta = et;   // hasta el corte: queda en el pendiente y se aplica cuando llega al catálogo
     let r;
     if (soloEtq) r = { error: null };
     else if (maestro) { const co = VR.edita ? null : numAR(f.compra), ct = VR.edita ? null : numAR(f.costo), ve = VR.edita ? null : numAR(f.venta);
@@ -4417,7 +4455,17 @@ async function crearVarios() {
     if (!r.error && et && (VR.edita ? et !== f.etq0 : maestro && et !== 'comun')) {
       const r2 = await reg.db.rpc('productos_etiqueta_guardar', { p_skus: [vrU(f.sku)], p_tipo: et, p_registro: reg.id || null });
       if (r2.error) r = r2; else f.etq0 = et; }
-    if (r.error) f.error = errTxt(r.error); else { f.hecho = soloEtq ? 'etiqueta guardada' : maestro ? (VR.edita ? 'guardado' : 'creado') : 'pendiente para el Dragonfish'; ok++; if (claNueva) { const k = vrU(f.grupo) + '|' + vrU(f.cat); if (!VR.clas.has(k)) VR.clas.set(k, new Set()); VR.clas.get(k).add(cl); } }
+    if (!r.error && vrCols().some(c => c[0] === 'tb')) {   // la tabla de Stock
+      const tk = vrTbClave(f.tb) || '', fi = String(f.tbf || '').trim();
+      if (tk !== (f.tb0 || '') || vrU(fi) !== vrU(f.tbf0 || '')) {
+        try {
+          const m = tk ? vrFilaDe(tk, fi) : null;
+          const id = await tbGuardar(vrU(f.sku), !tk ? { tabla: '' } : m ? { tabla: tk, modelo_id: m.id } : { tabla: tk, nueva: { tabla: tk, modelo: fi } }, f.tb0 || null);
+          f.tb0 = tk; f.tbf0 = tk && id ? vrFilaTxt(tbFila(id) || { modelo: fi }) : ''; f.tbf = f.tbf0 || f.tbf;
+        } catch (e) { f.avisoTb = errTxt(e); }   // el artículo ya se guardó: no se marca como error (no se vuelve a crear)
+      }
+    }
+    if (r.error) f.error = errTxt(r.error); else { f.hecho = (soloEtq ? 'guardado' : maestro ? (VR.edita ? 'guardado' : 'creado') : 'pendiente para el Dragonfish') + (f.avisoTb ? ' · sin tabla: ' + f.avisoTb : ''); ok++; if (claNueva) { const k = vrU(f.grupo) + '|' + vrU(f.cat); if (!VR.clas.has(k)) VR.clas.set(k, new Set()); VR.clas.get(k).add(cl); } }
   }
   VR.ocupado = false; vrPintar();
   toast(`${ok} artículo${ok === 1 ? '' : 's'} ${VR.edita ? 'guardado' : maestro ? 'creado' : 'cargado'}${ok === 1 ? '' : 's'}${ok < n ? ' · ' + (n - ok) + ' con error' : ''}`, ok < n ? 'error' : 'success');
@@ -4705,7 +4753,7 @@ window.ADORNO_ACCIONES = (window.ADORNO_ACCIONES || []).concat([{
 { const _abrirAlta0 = abrirAlta; abrirAlta = async function (...a) { const r = await _abrirAlta0.apply(this, a); altaJuegoIniciar(); return r; }; }
 </script>
 <script src="juegos.js?v=8"></script>
-<script src="manual.js?v=82"></script>
+<script src="manual.js?v=83"></script>
 <script src="adorno-tablas.js?v=fc267a1d-b300"></script>
 </body>
 </html>
